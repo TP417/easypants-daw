@@ -1,14 +1,22 @@
 # Easypants
 
-**Make a track in two views.** Play the mix as a constellation, ask for a breakdown, then open the piano roll and change the notes. Both windows share the same music and undo history. Teach Easypants a preference and hear how it changes the next suggestion.
+**Easypants is a free, open-source DAW for Mac. Get help with the mix from GPT or Claude while you stay in creative control.**
 
-![The Night Ferry demo in Galaxy, with Bass selected and Studio chat open](media/galaxy.jpg)
+I love making music, but I kept getting stuck when it came to mixing and mastering. Reading meters, making sense of the numbers and repeating the same edits across tracks took me out of the creative flow.
+
+I built Easypants so I could hand off some of that work. It can measure a passage, suggest a fader move and let me hear it against the original. I decide what stays.
+
+My favourite part is **[Wisdom](#teach-easypants-your-sound)**. It remembers the mixing tricks you teach it in your own words and spots patterns in the choices you make across songs. You can ask it why it suggested a change, correct it or tell it to forget.
 
 **Preview 0.3.0 · Apple silicon · macOS 13 or newer**
 
-[Listen to Night Ferry, 16 seconds](media/night-ferry.m4a) · [Quick start](Quick-Start.txt) · [More views](#inside-easypants)
+[Download for Mac](https://github.com/TP417/easypants-daw/releases/tag/v0.3.0-preview.1) · [Listen to Night Ferry, 16 seconds](media/night-ferry.m4a) · [Quick start](Quick-Start.txt) · [Send feedback](https://github.com/TP417/easypants-daw/issues/new?template=feedback.yml)
 
-[Build from source](BUILDING.md) · [Contribute](CONTRIBUTING.md) · [Compatibility](COMPATIBILITY.md)
+Want to make it your own? [Clone and build Easypants](BUILDING.md), change something and [send me a pull request](CONTRIBUTING.md). If you just want to make music, grab the DMG. The demo works offline without an AI account or extra plug-ins.
+
+![The Night Ferry demo in Galaxy, with Bass selected and Studio chat open](media/galaxy.jpg)
+
+[Inside Easypants](#inside-easypants) · [Connect GPT or Claude](#two-ways-to-use-an-assistant) · [Compatibility](COMPATIBILITY.md)
 
 ## Install
 
@@ -16,9 +24,9 @@
 
 1. Open the [0.3.0 preview release](https://github.com/TP417/easypants-daw/releases/tag/v0.3.0-preview.1). Under **Assets**, download **Easypants-0.3.0-macOS-arm64-adhoc.dmg** and **SHA256SUMS.txt**. Compare the output of `shasum -a 256 Easypants-0.3.0-macOS-arm64-adhoc.dmg` with the DMG entry in the checksum file.
 2. Open the disk image in Finder. Drag **Easypants** onto **Applications**, then eject the image and open the app from Applications.
-3. Turn down your monitor level, press **Space** and bring it up to taste. The demo works offline without an account, another DAW, a sample pack or any plug-ins.
+3. The eight-track *Night Ferry* demo opens automatically. Turn down your monitor level, press **Space** and bring it up to taste.
 
-**Optional** · **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** adds the Dynamic EQ Pro VST3 effect. Follow [the separate installation guide](Install-EQ.txt) if you want to use it.
+**Plug-ins are optional.** The DMG includes Easypants with its built-in Orbit instrument. It installs no plug-ins. Dynamic EQ Pro is a separate VST3 download on the same release page. If you want it, get **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** and follow the [EQ installation guide](Install-EQ.txt).
 
 ## Try a change in 60 seconds
 
@@ -55,11 +63,17 @@
 
 ## Teach Easypants your sound
 
+“The bass sounds less cooked now.” What does *less cooked* mean in your studio?
+
+Open **Window → Wisdom** (⌥⌘3) and teach it your shorthand. For example, you could write **When I say “less cooked” on bass, I mean less distortion, same level.** Click **Remember**. A connected assistant can use your wording the next time you work on a bass part.
+
+### Try it offline
+
 Select **Bass** in *Night Ferry*. With Studio chat in local mode, type **Remember, keep this bass a little quieter.** Then type **I want to mix this track**. Easypants measures a passage and offers a small fader move. Open **Why this suggestion?**, compare it with the original and decide whether to keep it.
 
 ![Wisdom showing a remembered preference in the demo](media/wisdom.jpg)
 
-Open **Window → Wisdom** with **⌥⌘3**. Add a brief under **Project**, limit a preference to this song, or isolate client work. The current request takes priority. Similar decisions across three independent projects can become a tentative preference. You can confirm, correct, pin or forget it.
+In **Wisdom**, add a brief under **Project**, limit a preference to this song, or isolate client work. The current request takes priority. Similar decisions across three independent projects can become a tentative preference. You can confirm, correct, pin or forget it.
 
 Wisdom stores musical preferences and brief records of edits locally, outside project files. **Private session** suspends learning and recall. Under **Backups**, save an encrypted copy and keep the recovery phrase separately. Without the phrase, the backup cannot be opened. Restoring replaces your profile and can bring back old preferences. Optional daily backups use Keychain and a folder you choose. A synced folder sends encrypted copies to the corresponding service. Markdown and JSON exports are unencrypted.
 
@@ -96,9 +110,9 @@ The helper starts Easypants in the background or attaches to your open song. Ask
 - This is an arrangement and mixing preview. Live input recording, comping and a full warp editor are outside this version. You can edit an existing Live 11 Set and save a new .als copy. Native projects save as .easypants. See [compatibility limits](COMPATIBILITY.md). Use copies. Complex playback and plug-in recall can differ.
 - Song export ends at the last active region. Export a longer loop to include effect tails. Choose a fresh WAV filename each time.
 
-## Tell us how it felt
+## Tell me how it felt
 
-What was the first change you wanted to make? Did you find it? Open **Issues → New issue → Preview feedback** and include your Mac chip, macOS version and what you tried. Treat reports as public. Please omit personal details, profiles, recovery phrases, project files, paths, account data and private music.
+What was the first change you wanted to make? Did you find it? [Send me feedback](https://github.com/TP417/easypants-daw/issues/new?template=feedback.yml) and include your Mac chip, macOS version and what you tried. Treat reports as public. Please omit personal details, profiles, recovery phrases, project files, paths, account data and private music.
 
 ## Licence
 
