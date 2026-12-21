@@ -1,0 +1,25 @@
+Easypants  /  Dynamic EQ Pro
+Optional VST3 audio effect for Apple silicon, macOS 13 or later.
+
+Easypants and Night Ferry both work without this effect.
+Install only a trusted build. Quit your music apps first.
+
+1   In Finder, choose Go → Go to Folder (Shift-Command-G).
+2   Enter ~/Library/Audio/Plug-Ins/ and press Return.
+3   Open VST3. If the folder is missing, create a folder named VST3 here.
+4   Copy DynamicEQPro.vst3 into VST3. Keep a backup if upgrading.
+5   Reopen Easypants. Press Command-1 for Classic, select a track and
+    click Add Dynamic EQ Pro in the Plugins tab. No full scan is needed.
+
+In Devices choose Open editor for a resizable eight-band graph. Choose
+a band with keys 1 to 8. Drag in the graph to enable it. Move sideways
+for frequency and vertically for gain. Try typing 4k in the frequency
+field. A negative Range and a lower Threshold tame peaks. All bands
+start off. Use Command-Z in Classic to undo a gesture.
+
+Classic also has a compact Devices panel. Other compatible VST3 hosts
+can open the plug-in's own editor and may need a rescan. External
+sidechain routing is unavailable in Easypants.
+A host may decline to load an unnotarized build. Leave its protection in place.
+To uninstall, close your host, remove this plug-in from VST3 and rescan.
+Sessions that use the effect need the same plug-in installed on any other Mac.

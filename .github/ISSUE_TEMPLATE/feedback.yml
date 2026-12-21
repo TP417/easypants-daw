@@ -1,0 +1,51 @@
+name: Preview feedback
+description: Tell us about a musical idea, a rough edge, or a bug in Easypants.
+title: "[Preview] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Easypants. This report is public. Please leave out recordings, project files, Wisdom exports, recovery phrases, paths, account information and full logs. A short description using Night Ferry is especially helpful.
+  - type: input
+    id: version
+    attributes:
+      label: Easypants version and Mac
+      placeholder: Easypants 0.3.0, M2, macOS 14.6
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where were you working?
+      options:
+        - Install or launch
+        - Galaxy, 2D or 3D
+        - Studio chat or optional AI
+        - Connecting an assistant or starting in the background
+        - Wisdom, privacy or backups
+        - Classic arrangement or audio editing
+        - Piano roll or Orbit
+        - Mixer or plug-ins
+        - Save, recovery or export
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What were you trying to do?
+      placeholder: I wanted to make the second half of the loop feel quieter.
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include steps we could try and the bar or beat if you heard something wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: keep
+    attributes:
+      label: What should we keep?
+      description: Tell us what felt easy, useful or surprising.

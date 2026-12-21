@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer", "level", "pan", "action"],
+  "properties": {
+    "answer": {"type": "string"},
+    "level": {"type": ["number", "null"]},
+    "action": {"type": ["string", "null"], "enum": [null, "beat", "bass", "chords", "humanize", "swing", "softer", "tighten", "repeat", "breakdown"]},
+    "pan": {"type": ["number", "null"]}
+  }
+}

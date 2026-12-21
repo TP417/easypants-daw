@@ -1,0 +1,16 @@
+.DS_Store
+/build*/
+/third_party/
+*.easypants/
+*.als
+*.als.origin
+*.dmg
+*.zip
+*.wav
+*.log
+.env*
+*.p12
+*.pem
+*.key
+__pycache__/
+*.pyc

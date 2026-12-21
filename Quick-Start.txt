@@ -1,0 +1,68 @@
+Easypants   /   Quick start
+
+Hear a change in a minute
+
+1   Start with the music. Press Space or click Play. Each planet is one track in Night Ferry. Turn the volume down before you start.
+2   Choose “Make a breakdown” in Studio chat. Preview loops an eight-bar variation without drums. Compare Original, then Keep or Dismiss. Command-Z undoes a kept edit.
+3   Switch between Galaxy, 2D and 3D. Click a track and drag its fader. Choose Classic (Command-1) to edit the same song on a timeline. Command-2 brings Constellation back.
+
+Teach Easypants your taste
+
+Select Bass in Night Ferry. With Studio chat in local mode, type “Remember, keep this bass a little quieter.” Then type “I want to mix this track”. Easypants measures a passage and suggests a fader move. Choose Why this suggestion? to see the reason. Preview and compare before you Keep or Dismiss.
+
+Window → Wisdom (Option-Command-3) lets you correct, pin or forget a preference. Say “Only for this project, keep the bass quiet” to limit a lesson. Under Project, set a brief, genre and vocal style, or isolate client work. Your current direction takes priority. After similar changes across three independent projects, Wisdom can suggest a tentative preference. Only you can confirm it.
+
+Wisdom keeps personal preferences and short records of edits on this Mac, outside your songs. Turn on Private session before starting sensitive work to pause learning and recall. This keeps Wisdom out of AI chat. It does not disconnect a provider or erase earlier activity.
+
+Open Wisdom → Backups. Keep your recovery phrase separately. Without it you cannot open an encrypted backup. Restore replaces your profile and may bring back forgotten information. You can choose a folder for daily backups of changes. Automatic backup stores the phrase in Keychain. A synced folder sends encrypted copies to your chosen service. Export readable profile creates unencrypted Markdown and JSON. Keep these private.
+
+Make your own
+
+File → New Project starts with Keys, Drums and Audio. Try “Make a beat” in chat. A kept idea is ordinary MIDI you can change. Drag a sound into Classic or use File → Import Audio. Keep local source files available until the first save.
+
+In Classic, double-click an empty instrument lane to create a bar. Double-click in the piano roll to add or remove a note. Drag a note to move it, drag an edge to change its length, or drag the marker underneath to change velocity. Drag across empty space in the velocity lane for a ramp. Hold Shift to limit a ramp to selected notes. Command-U quantizes note starts. Click a piano key to hear it while stopped.
+
+Drag a region to move it. Option-drag makes a copy. In a native project these gestures, Paste and Duplicate can replace the audio or MIDI under them. The orange highlight shows what a drag will replace. Undo with Command-Z or turn off Edit → Replace overlapping regions. Time selection edits still replace the whole destination passage.
+
+Drag the lower edges to trim and the upper squares to fade plain audio. Edit → Automatic fades on new edges adds short fades on import and split. Drag the incoming fade left over a cut or Shift-select two adjacent audio clips and press Option-Command-F for a 4 ms crossfade. The incoming recording needs audio before the cut. Double-click a clip to change gain, drag a circle to shape its fade or choose Equal power for the join. Remove fades to unlink a crossfade.
+
+Drag the BPM value to change tempo. Imported sounds keep their original speed. Choose Follow tempo in the waveform editor before you change BPM to keep a loop on the beat.
+
+Drag in an empty lane to select a passage across tracks. Press R for selection over regions. Command-D repeats in place after the selection, replacing what is in that span on the selected lanes. Shift-Command-D inserts a repeat across the song. Shift-drag the ruler to loop.
+
+Command-C   Copy        Command-V   Paste at cursor
+Command-E   Split       Command-L   Loop selection
+Command-4   Snap        Command-3   Triplet grid
+Command-Z   Undo        Shift-Command-Z   Redo
+Escape      Cancel a drag
+
+Plug-ins
+
+Night Ferry and Orbit work without downloads. In Classic, use View → Plugin Manager → Find plug-ins to list Audio Units and known effects. Click Scan on a new VST3 or CLAP bundle only if you trust it. Scans may open licence windows. A failed scan waits for Retry. Skip keeps matching names closed across formats on this Mac when you reopen a project. Allow reverses it. Keep the original project and check for missing instruments before exporting.
+
+Double-click an available effect in Plugins to insert it on the selected track. Choose Open editor for its own window. Use the searchable controls in Devices if the window is missing or you need shared Undo for Audio Unit and CLAP controls. Some vendor windows change settings without reporting the gesture.
+
+Save and share
+
+Command-S saves a native .easypants project, including its audio. Move the whole project together. Plug-in software and external sample libraries remain separate. Choose File → Export Song as WAV for a stereo mix. File → Export Loop as WAV prints just the loop. Choose a new filename for each export. Song export ends at the last active region. Use a longer loop for effect tails.
+
+After an unexpected quit, try File → Recover Draft, choose the latest modified project and save it under a new name. Drafts are periodic. Recent changes can be lost. Keep a separate backup.
+
+Think of Live Set support as an experiment. Work on copies. Playback can differ, particularly with warped audio, automation and third-party instruments. Keep your original Set and media.
+
+Studio chat
+
+“Solo selected”, “lower selected 2 dB”, “humanize hats” and “undo” work locally. Mix commands act immediately. Musical suggestions can be previewed. No account is needed.
+
+For AI inside Studio, choose Window → Connect AI. Use a compatible signed-in Claude Code or Codex client. Read the permission prompt. Your message, up to three prior exchanges, tempo, selected controls and counts go through that client. With Wisdom on, this includes the project brief and up to five relevant preferences. No automatic audio, file or track name attachments. Clients can add context and usage charges may apply. Disconnect returns to local commands.
+
+Start a mix from another chat
+
+1   Install Easypants in Applications. Open Window → Connect Assistants. Enable local access only if you trust other software running under your Mac login. Connected tools can inspect your session, change music and save copies. Track names, mix details and relevant preferences can reach your provider. Your client handles permission prompts.
+2   Choose a client, read the changes and use Set up. Existing settings are backed up. For Claude Desktop, quit Claude before setup and reopen it afterwards. For ChatGPT Desktop use Save plug-in ZIP, then Plugins → Add ZIP file on the web where available. Use a local desktop thread. Test connection checks the local setup, without sending a message to the provider.
+3   Start a fresh chat. Try “I want to mix this track”. The client chooses when to use tools. If needed, use /easypants in Claude Code, $easypants in Codex, or say “Use Easypants to mix this track” on desktop. Choose a project or give a local audio file. Ask to preview the change and show it in Classic. Easypants can start in the background or use the open session.
+4   To stop access, choose Turn off. Remove a managed setup from its client tab, or remove a personal plug-in in ChatGPT. Turning off local access is separate from disconnecting Studio chat.
+
+Feedback
+
+Tell us the first thing you wanted to change and where you got stuck. Include your Mac model, macOS version and the steps to repeat any issue. Keep private music, profiles, names, paths, keys, recovery phrases and account details out of public reports.

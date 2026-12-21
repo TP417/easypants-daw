@@ -1,0 +1,109 @@
+# Easypants
+
+**Make a track in two views.** Play the mix as a constellation, ask for a breakdown, then open the piano roll and change the notes. Both windows share the same music and undo history. Teach Easypants a preference and hear how it changes the next suggestion.
+
+![The Night Ferry demo in Galaxy, with Bass selected and Studio chat open](media/galaxy.jpg)
+
+**Preview 0.3.0 · Apple silicon · macOS 13 or newer**
+
+[Listen to Night Ferry, 16 seconds](media/night-ferry.m4a) · [Quick start](Quick-Start.txt) · [More views](#inside-easypants)
+
+[Build from source](BUILDING.md) · [Contribute](CONTRIBUTING.md) · [Compatibility](COMPATIBILITY.md)
+
+## Install
+
+> **Early test build.** This download has an ad hoc signature. It has no Developer ID or Apple notarization. macOS may block it. If you trust the source, have verified the checksum and macOS only reports an unidentified developer, see [Apple’s guidance on opening Mac apps](https://support.apple.com/en-us/102445). Stop if the checksum differs or macOS reports damage or malware. Leave your Mac’s security settings enabled.
+
+1. Open the [0.3.0 preview release](https://github.com/TP417/easypants-daw/releases/tag/v0.3.0-preview.1). Under **Assets**, download **Easypants-0.3.0-macOS-arm64-adhoc.dmg** and **SHA256SUMS.txt**. Compare the output of `shasum -a 256 Easypants-0.3.0-macOS-arm64-adhoc.dmg` with the DMG entry in the checksum file.
+2. Open the disk image in Finder. Drag **Easypants** onto **Applications**, then eject the image and open the app from Applications.
+3. Turn down your monitor level, press **Space** and bring it up to taste. The demo works offline without an account, another DAW, a sample pack or any plug-ins.
+
+**Optional** · **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** adds the Dynamic EQ Pro VST3 effect. Follow [the separate installation guide](Install-EQ.txt) if you want to use it.
+
+## Try a change in 60 seconds
+
+1. Start *Night Ferry*. The eight planets are the tracks. Select **Bass** to bring it to the centre. Switch to **Mix** to adjust level and pan.
+2. In Studio chat, choose **Make a breakdown**. Click **Preview**. Bars 9–16 repeat the music without the drums. Switch to **Original** to compare, then **Keep** or **Dismiss**.
+3. Press **⌘1** for Classic. Double-click the first **Keys** region. Move a chord or drag across the velocity lane to draw a ramp. **⌘Z** undoes the last edit in either view.
+4. Press **⌘2** to return to Constellation. Save a copy with **⌘S**, or use **File → Export Song as WAV** to share the mix.
+
+## Inside Easypants
+
+![Classic showing all eight tracks and the mixer during playback](media/classic.jpg)
+
+| I want to… | Try this |
+| --- | --- |
+| Start a new track | **⌘N**, then type **Make a beat** or **Add chords**. Keep the proposal to get editable MIDI. |
+| Use my own audio | **⌘I** imports at the playhead. Double-click a clip to change gain or turn on **Follow tempo** before changing BPM. |
+| Cut a phrase | Click for the edit cursor and press **⌘E**. Hold **⌘** while dragging to ignore snap. |
+| Repeat or insert bars | Drag the ruler to select time. **⌘D** repeats over the next passage. **⇧⌘D** inserts a repeat across the song. |
+| Fade or blend takes | Drag upper squares for length and circles for shape. Select adjacent clips and press **⌥⌘F** if the incoming recording extends before the cut. |
+| Hear a different groove | Try **Humanize hats** in the original demo, then compare the preview against the original. |
+
+<details>
+<summary>See the 3D arrangement, breakdown preview, MIDI and audio editors</summary>
+
+![Three-dimensional arrangement](media/space.jpg)
+![Studio comparing the new drum-free eight bars](media/review.jpg)
+![Piano roll and velocity editing](media/piano.jpg)
+![Waveform, gain, fades and tempo controls](media/audio.jpg)
+![Optional Dynamic EQ Pro editor](media/DynamicEQPro.jpg)
+
+![Dynamic EQ Pro in Classic](media/equalizer.jpg)
+
+</details>
+
+## Teach Easypants your sound
+
+Select **Bass** in *Night Ferry*. With Studio chat in local mode, type **Remember, keep this bass a little quieter.** Then type **I want to mix this track**. Easypants measures a passage and offers a small fader move. Open **Why this suggestion?**, compare it with the original and decide whether to keep it.
+
+![Wisdom showing a remembered preference in the demo](media/wisdom.jpg)
+
+Open **Window → Wisdom** with **⌥⌘3**. Add a brief under **Project**, limit a preference to this song, or isolate client work. The current request takes priority. Similar decisions across three independent projects can become a tentative preference. You can confirm, correct, pin or forget it.
+
+Wisdom stores musical preferences and brief records of edits locally, outside project files. **Private session** suspends learning and recall. Under **Backups**, save an encrypted copy and keep the recovery phrase separately. Without the phrase, the backup cannot be opened. Restoring replaces your profile and can bring back old preferences. Optional daily backups use Keychain and a folder you choose. A synced folder sends encrypted copies to the corresponding service. Markdown and JSON exports are unencrypted.
+
+## Two ways to use an assistant
+
+### Inside Studio
+
+Local commands work from launch. Mix commands like **Solo selected** act immediately. Musical variations use built-in patterns and editing tools. You can listen before you commit.
+
+For optional AI chat, choose **Window → Connect AI** and use a compatible [Claude Code](https://code.claude.com/docs/en/setup) or [Codex CLI](https://developers.openai.com/codex/cli/) installation. Sign in with the client. Easypants asks for permission before the first send for a project and provider. Client access, charges and data handling depend on your provider and account.
+
+Each send includes up to three earlier exchanges, tempo, selected controls and counts of tracks, regions and notes. With Wisdom enabled, it can also include your project brief and up to five matching preferences. Easypants does not automatically attach audio, files, paths or track names. Your client may add context. Leave sensitive information out of messages. **Disconnect** clears in-app chat context. It leaves the client signed in.
+
+### From another chat
+
+![Connect Assistants and the local connection check](media/assistants.jpg)
+
+Use **Window → Connect Assistants** for optional local access. Apps running under your Mac login can then inspect session details, make supported edits, recall relevant preferences, render audio and save copies. Your provider may see track names, mix details and preferences. The bridge keeps audio on your Mac. Use **Turn off** to stop access. This setting is independent of Studio chat.
+
+| Client | After enabling local access |
+| --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | Choose **Set up**. Start a new chat and try **I want to mix this track**. Use `/easypants` to call the skill explicitly. |
+| [Codex](https://developers.openai.com/codex/skills) | Choose **Set up**. Start a new chat. Use `$easypants` to select the skill. |
+| Claude Desktop | Quit Claude, choose **Set up** and reopen Claude. Try **Use Easypants to mix this track**. |
+| [ChatGPT Desktop](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) | Keep the app in Applications. Choose **Save plug-in ZIP** and import it through **Plugins → Add ZIP file** on the web where available. Mention Easypants in a local desktop thread. |
+
+The helper starts Easypants in the background or attaches to your open song. Ask to compare a change, then show the session in Classic. **Test connection** checks the local app and available settings. Each client decides when to invoke tools. Support varies by client, plan and workspace. These workflows were checked with simulated requests, without sending a real provider prompt.
+
+## Before you use a real session
+
+- Make a backup. Move the whole **.easypants** package with its collected audio. Plug-ins and sample libraries must be available on the destination Mac. After an unexpected quit, try **File → Recover Draft** and save under a new name.
+- A move, paste or duplicate can replace overlapping regions. The orange drag highlight shows the affected span. Turn off **Edit → Replace overlapping regions** in Classic to protect those regions. Time selections always act on the whole destination span.
+- In Classic, **View → Plugin Manager** lists available effects. Choose **Scan** for an individual VST3 or CLAP bundle you trust. **Skip** keeps matching names closed across formats on future loads. **Allow** restores access. Use the searchable controls in Devices when a vendor window is unavailable or when you need shared Undo for Audio Unit or CLAP controls.
+- This is an arrangement and mixing preview. Live input recording, comping and a full warp editor are outside this version. You can edit an existing Live 11 Set and save a new .als copy. Native projects save as .easypants. See [compatibility limits](COMPATIBILITY.md). Use copies. Complex playback and plug-in recall can differ.
+- Song export ends at the last active region. Export a longer loop to include effect tails. Choose a fresh WAV filename each time.
+
+## Tell us how it felt
+
+What was the first change you wanted to make? Did you find it? Open **Issues → New issue → Preview feedback** and include your Mac chip, macOS version and what you tried. Treat reports as public. Please omit personal details, profiles, recovery phrases, project files, paths, account data and private music.
+
+## Licence
+
+The original Easypants files in this repository, including the app, Dynamic EQ Pro, build tools and tests, are covered by the [Mozilla Public License 2.0](LICENSE) (MPL-2.0). Third-party components retain their [own licences](Third-Party-Notices.txt).
+
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+You can customize Easypants privately. If you distribute a build, tell recipients where to get the corresponding MPL-covered source, including your changes to covered files. The [source for this preview](https://github.com/TP417/easypants-daw/tree/v0.3.0-preview.1) is also available from the release page. See [Mozilla’s FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) for examples.

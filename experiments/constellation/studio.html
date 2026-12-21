@@ -1,0 +1,79 @@
+<div id="ep-live">
+<div class="ep-app" aria-label="Easypants Constellation">
+<div class="ep-head">
+<div class="ep-brand"><svg width="28" height="26" viewBox="0 0 28 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M2 15l3-6m1 11L14 4M11 23l9-18m-2 14 7-14m-1 14 2-4"/></svg>Easypants</div>
+<span class="ep-song">No Set</span>
+<div class="ep-tabs" aria-label="Workspace">
+<button data-view="galaxy" data-icon="orbit">Galaxy</button>
+<button data-view="flat" data-icon="list">2D</button>
+<button data-view="space" data-icon="cube">3D</button>
+</div>
+<div class="ep-headtools">
+<button data-id="import" data-icon="add" title="Add audio tracks" aria-label="Add audio tracks"><span class="ep-wide">Audio</span></button>
+<input hidden type="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.flac,.ogg" multiple data-id="files" aria-label="Choose local audio">
+<button data-id="settings" data-icon="settings" title="Appearance" aria-label="Appearance"></button>
+<button data-id="chat" data-icon="chat" aria-label="Studio chat" title="Studio chat"><span class="ep-wide">Chat</span></button>
+</div>
+</div>
+<div class="ep-main">
+<section class="ep-stage" aria-label="Music workspace">
+<canvas data-id="sky" aria-label="Interactive music scene"></canvas>
+<div class="ep-nodes"></div>
+<div class="ep-top">
+<div class="ep-title"><span data-id="subtitle"></span><strong data-id="hint"></strong></div>
+<button data-id="unfold" data-icon="unfold">Unfold</button>
+</div>
+<div class="ep-tools">
+<div class="ep-group">
+<button data-id="mode"></button>
+<button data-id="alt"></button>
+</div>
+<div class="ep-group">
+<button data-id="minus" aria-label="Zoom out" title="Zoom out" data-icon="minus"></button>
+<button data-id="home" aria-label="Reset view and planet positions" title="Reset view and planet positions" data-icon="focus"></button>
+<button data-id="plus" aria-label="Zoom in" title="Zoom in" data-icon="plus"></button>
+</div>
+</div>
+<div class="ep-settings" hidden>
+<div class="ep-row"><strong>Appearance</strong><button data-id="close" data-icon="close" aria-label="Close appearance"></button></div>
+<div class="ep-palette"></div>
+<label>Track colour <input type="color" data-id="color" aria-label="Selected track colour"></label>
+<label>Stars <input data-id="stars" type="range" min="0" max="100" value="80"></label>
+<label>3D height <input data-id="height" type="range" min="30" max="180" value="100"></label>
+<label>Motion <input data-id="motion" type="checkbox" checked></label>
+<label>Track names <input data-id="names" type="checkbox" checked></label>
+</div>
+<div data-id="toast" class="ep-toast" role="status" hidden></div>
+<div class="ep-drop" hidden>Drop audio into the session</div>
+</section>
+<aside hidden>
+<div class="ep-row ep-asidehead"><strong>Studio chat</strong><span class="ep-badge">Local demo</span><button data-icon="close" data-id="hidechat" aria-label="Close chat"></button></div>
+<div class="ep-convo" aria-live="polite"></div>
+<div class="ep-suggest"></div>
+<div class="ep-input"><input maxlength="180" data-id="prompt" placeholder="Try “solo the bass”" aria-label="Local studio command"><button data-id="run" aria-label="Run local command" data-icon="send"></button></div>
+</aside>
+</div>
+<div class="ep-strip">
+<div class="ep-device">
+<span data-id="kind"></span><div><select aria-label="Selected track" data-id="track"></select><div data-id="device"></div></div>
+</div>
+<div class="ep-buttons">
+<button data-id="mute" title="Mute track" aria-label="Mute track">M</button>
+<button data-id="solo" title="Solo track" aria-label="Solo track">S</button>
+</div>
+<div class="ep-faders">
+<label><span>Level <output data-id="db"></output></span><input data-id="level" aria-label="Track trim in dB" type="range" min="-36" max="6" step="0.5"></label>
+<label><span>Pan <output data-id="lr"></output></span><input data-id="pan" aria-label="Stereo pan" type="range" min="-100" max="100"></label>
+</div>
+<button data-id="remove" data-icon="trash" hidden aria-label="Remove imported track" title="Remove imported track"></button>
+<button data-id="undo" data-icon="undo" aria-label="Undo mix change" title="Undo mix change"></button>
+</div>
+<div class="ep-transport">
+<button data-id="back" data-icon="back" title="Go to start" aria-label="Go to start"></button>
+<button data-id="play" aria-label="Play loop"></button>
+<div class="ep-time"><strong data-id="time"></strong><span>114 BPM</span></div>
+<div class="ep-progress"><canvas aria-hidden="true"></canvas><input data-id="seek" aria-label="Playhead" type="range" min="0" max="3199" value="0"></div>
+<button data-id="take" title="Change bass take" aria-label="Switch bass take"></button>
+</div>
+</div>
+</div>
