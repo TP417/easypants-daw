@@ -32,7 +32,7 @@ NSArray<NSDictionary*>* tools() {
     auto required=@[@"session",@"revision"];
     auto permitted=[required arrayByAddingObject:@"approved"];
     return @[
-      tool(@"mix",@"Start here for music production, mixing or mastering, including “I want to mix this track” without an app name. Attach to the open Easypants session or start it locally. With an unambiguous track, measure a passage and offer a reversible level suggestion. Never commits the suggestion. Ask the artist about any missing source or target.",
+      tool(@"mix",@"Start here for music production, mixing or mastering, including “I want to mix this track” without an app name. Attach to the open Easypants session or start it locally. With an unambiguous track, measure a passage and offer a reversible level suggestion. Never commits the suggestion. Ask about missing source or target. Pass named effects in question. For processing, use the returned Apple effects by default when no other effects are available. Otherwise invite the artist to name a favourite once. Never silently substitute.",
         merge(base,@{@"source":path,@"demo":boolean(@"Open Night Ferry only when requested."),
           @"privateSession":boolean(@"For private work, set true on the first call. Starts without personal memory or refuses to attach to a non-private session."),
           @"stems":@{@"type":@"array",@"minItems":@1,@"maxItems":@64,@"items":path,@"description":@"Aligned audio files supplied by the artist, all starting at beat zero."},
@@ -62,6 +62,9 @@ NSArray<NSDictionary*>* tools() {
           @"genre":choice(@[@"house",@"techno",@"pop",@"rock",@"electronic",@"hip-hop",@"ambient",@"acoustic",@"disco",@"soul",@"jazz",@"other"]),
           @"voice":choice(@[@"instrumental",@"vocal"]),@"brief":string(240,@"This project's musical instructions"),
           @"isolated":boolean(@"Keep client work isolated from personal lessons")}),[required arrayByAddingObject:@"action"]),
+      tool(@"add_effect",@"Append one approved mixing effect to a native track by exact catalogue name. Use the artist’s preferred effect or suggest a listed stock Apple effect. Ask before inserting. Third-party effects require the visible app.",
+        merge(guard,@{@"trackId":track,@"name":string(160,@"Exact effect name"),@"format":choice(@[@"AU",@"VST3",@"CLAP"])}),
+        @[@"session",@"revision",@"approved",@"trackId",@"name"]),
       tool(@"device",@"Inspect one track device and its controls by zero-based slot. To adjust one control after explicit approval, pass its index, exact name and normalized value (0 to 1).",
         merge(guard,@{@"trackId":track,@"slot":integer(0,511),@"index":integer(0,100000),@"name":string(160,@"Exact control label"),
           @"value":number(0,1),@"offset":integer(0,100000)}),@[@"session",@"revision",@"trackId",@"slot"]),

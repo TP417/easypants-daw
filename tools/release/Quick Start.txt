@@ -40,6 +40,8 @@ Plug-ins
 
 Night Ferry and Orbit work without downloads. In Classic, use View → Plugin Manager → Find plug-ins to list Audio Units and known effects. Click Scan on a new VST3 or CLAP bundle only if you trust it. Scans may open licence windows. A failed scan waits for Retry. Skip keeps matching names closed across formats on this Mac when you reopen a project. Allow reverses it. Keep the original project and check for missing instruments before exporting.
 
+AI mixing suggestions default to Apple Audio Units when no compatible third-party effects are available. Name an installed effect exactly as shown in Plugins, or ask for “Apple only”. Studio chat gives advice. A connected assistant can add an effect to a native project with approval. Keep the app onscreen for third-party inserts.
+
 Double-click an available effect in Plugins to insert it on the selected track. Choose Open editor for its own window. Use the searchable controls in Devices if the window is missing or you need shared Undo for Audio Unit and CLAP controls. Some vendor windows change settings without reporting the gesture.
 
 Save and share
@@ -54,7 +56,7 @@ Studio chat
 
 “Solo selected”, “lower selected 2 dB”, “humanize hats” and “undo” work locally. Mix commands act immediately. Musical suggestions can be previewed. No account is needed.
 
-For AI inside Studio, choose Window → Connect AI. Use a compatible signed-in Claude Code or Codex client. Read the permission prompt. Your message, up to three prior exchanges, tempo, selected controls and counts go through that client. With Wisdom on, this includes the project brief and up to five relevant preferences. No automatic audio, file or track name attachments. Clients can add context and usage charges may apply. Disconnect returns to local commands.
+For AI inside Studio, choose Window → Connect AI. Use a compatible signed-in Claude Code or Codex client. Read the permission prompt. Your message, up to three prior exchanges, tempo, selected controls and counts go through that client. It also receives available Apple mixing effects, whether other effects are available and matches for plug-in names in your message. With Wisdom on, this includes the project brief and up to five relevant preferences. No automatic audio, file or track name attachments. Clients can add context and usage charges may apply. Disconnect returns to local commands.
 
 Start a mix from another chat
 

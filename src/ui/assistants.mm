@@ -1,3 +1,4 @@
+#include "ui/mix_effects.h"
 // The local assistant protocol shares the artist's Session. No file pickers,
 // arbitrary bridge forwarding, application scripting or audio upload.
 #include "ui/assistants.h"
@@ -215,6 +216,36 @@ NSDictionary* assistantRequest(State& s,EPCommands* bridge,NSDictionary* message
     if(answer[@"error"]) return answer;
     if([answer[@"ok"] boolValue] && ![answer[@"duplicate"] boolValue]) ++s.wisdomEpoch;
     return stamp(s,@{@"wisdom":answer});
+  }
+  if([op isEqual:@"add_effect"]) {
+    if(index<0 || !s.set->nativeProject || s.track(index)->frozen)
+      return error(@"Choose an unfrozen track in an Easypants project.");
+    if(s.engine.playing() || session.busy() || session.proposal)
+      return error(@"Pause playback and finish the current edit or review first.");
+    auto effects=mixEffects();
+    const PluginInfo* match=nullptr;
+    for(auto& p:effects) {
+      if(p.name!=[a[@"name"] UTF8String] || (a[@"format"] && p.format!=[a[@"format"] UTF8String])) continue;
+      if(match) return error(@"Several effects match. Specify the format or choose one in Classic.");
+      match=&p;
+    }
+    if(!match) return error(@"Effect unavailable. Check its exact name and scan trusted bundles in Plugin Manager.");
+    if(s.headless && !stockEffect(*match))
+      return error(@"Show Classic before adding this effect so the artist can answer any licence prompt.");
+    auto chain=s.track(index)->devices;
+    int slot=int(chain.size());
+    auto device=deviceForPlugin(*match);
+    auto exact=PluginHost::get().findExact(device->plugin);
+    if(!exact || exact->path!=match->path || exact->name!=match->name)
+      return error(@"The effect changed or was skipped. Refresh Plugin Manager.");
+    chain.push_back(device);
+    if(auto why=session.chain(index,std::move(chain));!why.empty()) return error(stringOf(why));
+    auto& processors=s.song()->tracks[index]->chain;
+    if(slot>=int(processors.size()) || !processors[slot]->loaded()) {
+      bool restored=session.undo();
+      return stamp(s,@{@"error":restored?@"Effect failed to load. Insertion undone.":@"Check the failed insertion in Classic."});
+    }
+    return stamp(s,@{@"device":a[@"name"],@"slot":@(slot),@"format":stringOf(match->format)});
   }
   if([op isEqual:@"device"]) return device(s,index,a);
   if([op isEqual:@"save_copy"] || [op isEqual:@"render"]) {

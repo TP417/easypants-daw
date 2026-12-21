@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 #include "connect/setup.h"
+#include "connect/tools.h"
+#include "ui/mix_effects.h"
 #include <fstream>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -19,6 +21,25 @@ static void put(const fs::path& p,const std::string& text) {
 }
 int main(int argc,char** argv) {
   @autoreleasepool {
+    using namespace tgp::ui;
+    tgp::PluginInfo eq;
+    eq.format="AU";eq.name="AUNBandEQ";eq.category="effect";
+    eq.auManufacturer=kAudioUnitManufacturer_Apple;eq.auType=kAudioUnitType_Effect;eq.auSubType=kAudioUnitSubType_NBandEQ;
+    auto stock=mixChoices({eq},nil);
+    check(mixEffect(eq) && [stock[@"default"] isEqual:@"apple"] && [stock[@"apple"] containsObject:@"AUNBandEQ"],"stock default");
+    auto other=eq;
+    other.auSubType=kAudioUnitSubType_NetSend;
+    check(!mixEffect(other),"exclude non-mixing Apple units");
+    other.format="VST3";other.name="Example EQ";other.path="/private/Example.vst3";
+    auto choice=mixChoices({eq,other},@"Mix this track");
+    check([choice[@"default"] isEqual:@"ask"] && ![choice[@"named"] count],"invite a favourite without disclosing inventory");
+    choice=mixChoices({eq,other},@"Use example EQ please");
+    check([choice[@"default"] isEqual:@"named"] && [choice[@"named"] isEqual:@[@"Example EQ"]] && ![choice.description containsString:@"private"],"honour named effect without paths");
+    check([mixChoices({eq,other},@"Apple only please")[@"default"] isEqual:@"apple"],"stock override");
+    other.category="instrument";
+    check(!mixEffect(other) && [mixChoices({},nil)[@"default"] isEqual:@"none"],"no invented effect or instrument fallback");
+    auto args=@{@"session":@"test",@"revision":@0,@"trackId":@1,@"name":@"AUNBandEQ",@"approved":@NO};
+    check(tgp::connect::validate(@"easypants_add_effect",args)!=nil,"require approval to insert");
     if(argc!=2 && argc!=3) return 64;
     auto bundle=fs::canonical(argv[1])/"Contents";
     std::string tmp=(fs::temp_directory_path()/"ep-setup-XXXXXX").string();

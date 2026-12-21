@@ -1,5 +1,6 @@
 // Easypants main window: menus, layout, loading, keyboard shortcuts, file drops.
 #include "ui/app.h"
+#include "ui/mix_effects.h"
 #include "model/starter.h"
 #include "ui/constellation.h"
 #include "ui/agents.h"
@@ -468,6 +469,11 @@ static void preflightDevices(const std::vector<DevicePtr>& devices) {
     if(d->kind==DeviceKind::Rack) {
       for(auto& chain:d->chains) preflightDevices(chain->devices);
     } else if(d->kind!=DeviceKind::Native) {
+      if(d->kind==DeviceKind::AU && d->plugin.auManufacturer==kAudioUnitManufacturer_Apple) {
+        auto& host=PluginHost::get();
+        if(!host.scanned()) host.scan();
+        if(auto* p=host.findExact(d->plugin);p && stockEffect(*p)) continue;
+      }
       PluginInfo plugin;
       if(PluginHost::get().findAddon(d->plugin.key(),plugin)) continue;
       throw std::runtime_error("Check installation or authorisation for "+d->displayName+

@@ -266,7 +266,9 @@ async function wisdomChat(text){
   const result=await call('balance',{trackId:track.id})
   if(!result)return el('toast').textContent||'Choose a track with active audio.'
   wisdomSources=result.context
-  return result.reason
+  const hint={ask:' Have a favourite effect? Name it in AI chat or ask for Apple only.',
+              apple:' AI chat can use Apple’s built-in effects as a starting point.'}
+  return result.reason+(hint[result.effects?.default]||'')
  }
  return null
 }

@@ -1,3 +1,4 @@
+#include "ui/mix_effects.h"
 #include "ui/bridge.h"
 #include <algorithm>
 #include <cmath>
@@ -108,7 +109,8 @@ NSDictionary* balance(State& s,int index,NSString* key,NSString* instruction) {
   s.session.offered(from);
   source=[source stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@". "]];
   auto reason=[NSString stringWithFormat:@"%@. I measured %.1f dBFS RMS on %@ and %.1f dBFS peak on the master over %.1f beats. Preview %+.1f dB on the selected fader.",source,current,stringOf(track->name),peak,until-from,next-original];
-  return @{@"pending":key,@"trackId":@(track->id),@"reason":reason,@"level":@(next),@"pan":@(pan),
+  auto effects=mixChoices(mixEffects(),instruction);
+  return @{@"pending":key,@"trackId":@(track->id),@"effects":effects,@"reason":reason,@"level":@(next),@"pan":@(pan),
            @"context":memory,@"from":@(from),@"until":@(until)};
 }
 
