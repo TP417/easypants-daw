@@ -26,7 +26,11 @@ Want to make it your own? [Clone and build Easypants](BUILDING.md), change somet
 2. Open the disk image in Finder. Drag **Easypants** onto **Applications**, then eject the image and open the app from Applications.
 3. The eight-track *Night Ferry* demo opens automatically. Turn down your monitor level, press **Space** and bring it up to taste.
 
-**Plug-ins are optional.** The DMG includes Easypants with its built-in Orbit instrument. It installs no plug-ins. Dynamic EQ Pro is a separate VST3 download on the same release page. If you want it, get **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** and follow the [EQ installation guide](Install-EQ.txt).
+**You can start without extra plug-ins.** Orbit, the built-in instrument, covers keys, bass, plucks, pads and drums. A new project starts with Orbit on Keys and Drums, plus an empty audio track.
+
+To try the Audio Units that come with macOS, switch to Classic (⌘1) and choose **View → Plugin Manager → Find plug-ins**. Select a track, then double-click an effect in **Plugins** to add it.
+
+The DMG installs no plug-ins. Dynamic EQ Pro is a separate VST3 download on the same release page. If you want it, get **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** and follow the [EQ installation guide](Install-EQ.txt).
 
 ## Try a change in 60 seconds
 
@@ -63,17 +67,11 @@ Want to make it your own? [Clone and build Easypants](BUILDING.md), change somet
 
 ## Teach Easypants your sound
 
-“The bass sounds less cooked now.” What does *less cooked* mean in your studio?
-
-Open **Window → Wisdom** (⌥⌘3) and teach it your shorthand. For example, you could write **When I say “less cooked” on bass, I mean less distortion, same level.** Click **Remember**. A connected assistant can use your wording the next time you work on a bass part.
-
-### Try it offline
-
 Select **Bass** in *Night Ferry*. With Studio chat in local mode, type **Remember, keep this bass a little quieter.** Then type **I want to mix this track**. Easypants measures a passage and offers a small fader move. Open **Why this suggestion?**, compare it with the original and decide whether to keep it.
 
 ![Wisdom showing a remembered preference in the demo](media/wisdom.jpg)
 
-In **Wisdom**, add a brief under **Project**, limit a preference to this song, or isolate client work. The current request takes priority. Similar decisions across three independent projects can become a tentative preference. You can confirm, correct, pin or forget it.
+Open **Window → Wisdom** (⌥⌘3) to add a brief under **Project**, limit a preference to this song, or isolate client work. The current request takes priority. Similar decisions across three independent projects can become a tentative preference. You can confirm, correct, pin or forget it.
 
 Wisdom stores musical preferences and brief records of edits locally, outside project files. **Private session** suspends learning and recall. Under **Backups**, save an encrypted copy and keep the recovery phrase separately. Without the phrase, the backup cannot be opened. Restoring replaces your profile and can bring back old preferences. Optional daily backups use Keychain and a folder you choose. A synced folder sends encrypted copies to the corresponding service. Markdown and JSON exports are unencrypted.
 
