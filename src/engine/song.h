@@ -47,7 +47,10 @@ struct RtTrack {
   int depth = 0;
   std::vector<float> L, R, inL, inR, tmpL, tmpR;
   int chainLatency = 0, outLatency = 0;
-  DelayLine toParent;
+  DelayLine toParent, keyAlign, signalAlign;
+  int duckKey=-1;
+  std::vector<float> keyL,keyR;
+  double reduction=0;
   std::vector<DelayLine> toReturn;
   float lastGainL = -1, lastGainR = -1;          // < 0: no block yet, start at the target (a muted track
                                                  // ramped in from 0 dB and leaked its first block)

@@ -3,9 +3,11 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,6 +35,9 @@ class PluginInstance {
     std::string unit;
     int steps=0;
     bool readOnly=false,hidden=false;
+    double minimum=0,maximum=1;
+    bool hasRange=false;
+    std::optional<double> current;
   };
   struct Change {int index;float before,after;};
   using Gesture=std::vector<Change>;
@@ -44,6 +49,7 @@ class PluginInstance {
   virtual double tailSeconds() const { return 0; }
   // Clears the plugin's audio history (voices, delays, reverb) without touching its state.
   virtual void reset() {}
+  virtual std::string recallWarning() const {return {};}
   // state blobs exactly as Live stores them: AU ClassInfo plist / VST3 processor+controller
   virtual bool setState(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, std::string& err) = 0;
   virtual bool getState(std::vector<uint8_t>& a, std::vector<uint8_t>& b) = 0;
@@ -106,6 +112,10 @@ class PluginHost {
   bool findDynamicEQ(PluginInfo& info);
   bool findAddon(const std::string& key,PluginInfo& info);
   bool prepareAddons(const LiveSet& set);
+  void scanPending();
+  void pollScan(bool allow=true);
+  bool scanning() const {return probe_.valid();}
+  const std::string& scanError() const {return scanError_;}
   bool scanned() const { return scanned_; }
   std::vector<PluginInfo> list() const;
   // Previews: exact identity, then the same name in another format (loaded with defaults:
@@ -127,6 +137,9 @@ class PluginHost {
   mutable std::mutex m_;
   std::vector<PluginInfo> plugins_;
   bool scanned_ = false;
+  std::string scanError_;
+  std::vector<Pending> queue_;
+  std::future<std::string> probe_;
 };
 
 // Makes parameter edits made on the UI side (setParamValue) part of the plugin's saved state.
@@ -157,6 +170,7 @@ class PluginProcessor : public Processor {
   void reset() override;
   bool instrument() const override { return instrument_; }
   std::string status() const override;
+  bool loaded() const override {return status_.empty();}
   void idle() override;
   PluginInstance& plugin() { return *p_; }
 

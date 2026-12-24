@@ -23,11 +23,11 @@ bool decodeWithPlatform(const std::string& path, DecodedAudio& out, std::string*
   UInt32 sz = sizeof src;
   if(ExtAudioFileGetProperty(f, kExtAudioFileProperty_FileDataFormat, &sz, &src)!=noErr ||
      !std::isfinite(src.mSampleRate) || src.mSampleRate<1000 || src.mSampleRate>768000 ||
-     !src.mChannelsPerFrame || src.mChannelsPerFrame>64) return false;
+     !src.mChannelsPerFrame || src.mChannelsPerFrame>2) return false;
   SInt64 frames = 0;
   sz = sizeof frames;
   ExtAudioFileGetProperty(f, kExtAudioFileProperty_FileLengthFrames, &sz, &frames);
-  if(frames<0 || uint64_t(frames)>kMaxAudioFrames) return false;
+  if(frames<0 || uint64_t(frames)>maxFrames) return false;
   int ch = int(src.mChannelsPerFrame);
   AudioStreamBasicDescription fmt{};
   fmt.mSampleRate = src.mSampleRate;
@@ -52,7 +52,7 @@ bool decodeWithPlatform(const std::string& path, DecodedAudio& out, std::string*
     bl.mBuffers[0].mDataByteSize = UInt32(buf.size() * 4);
     bl.mBuffers[0].mData = buf.data();
     UInt32 n = 4096;
-    if (ExtAudioFileRead(f, &n, &bl)!=noErr || n>4096 || out.frames()+n>kMaxAudioFrames) return false;
+    if (ExtAudioFileRead(f, &n, &bl)!=noErr || n>4096 || out.frames()+n>maxFrames) return false;
     if(!n) break;
     for (UInt32 i = 0; i < n; ++i) {
       out.L.push_back(buf[i * ch]);

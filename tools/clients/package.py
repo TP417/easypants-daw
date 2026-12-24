@@ -1,11 +1,13 @@
-"""Build a portable, reproducible ChatGPT plug-in from the three public inputs."""
+"""Build a portable, reproducible ChatGPT plug-in from the public skill, its guides and two manifests."""
 import json
 from pathlib import Path
 import sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent
-assets = ('plugin.json','mcp.json','skills/easypants/SKILL.md')
+skill = 'skills/easypants/SKILL.md'
+guides = tuple(sorted(p.relative_to(root).as_posix() for p in (root/'skills/easypants/references').glob('*.md')))
+assets = ('plugin.json','mcp.json',skill,*guides)
 
 
 def validate(path, version):

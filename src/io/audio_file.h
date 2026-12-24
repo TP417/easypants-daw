@@ -9,17 +9,33 @@
 
 namespace tgp {
 
-inline constexpr size_t kMaxAudioFrames = 120000000;
+size_t physicalMemory();
+void* allocateSamples(size_t);
+void freeSamples(void*) noexcept;
+template<class T> struct SampleAllocator {
+  using value_type=T;
+  T* allocate(size_t n) {
+    if(n>PTRDIFF_MAX/sizeof(T)) throw std::bad_array_new_length();
+    return static_cast<T*>(allocateSamples(n*sizeof(T)));
+  }
+  void deallocate(T* p,size_t) noexcept {freeSamples(p);}
+  bool operator==(const SampleAllocator&) const = default;
+};
+using Samples=std::vector<float,SampleAllocator<float>>;
+inline constexpr size_t maxFrames=PTRDIFF_MAX/sizeof(float);
+struct AudioMetadata {uint64_t frames;int rate,channels;};
+AudioMetadata probeAudio(const std::string& path);
+
 
 struct DecodedAudio {
   int rate = 0;
   int channels = 0;
-  std::vector<float> L, R;   // mono files are duplicated, as Live plays them on both sides
+  Samples L, R;   // mono files are duplicated, as Live plays them on both sides
   size_t frames() const { return L.size(); }
 };
 using AudioPtr = std::shared_ptr<const DecodedAudio>;
 
-AudioPtr decodeFile(const std::string& path, std::string* error = nullptr);
+std::shared_ptr<DecodedAudio> decodeFile(const std::string& path, std::string* error = nullptr);
 bool decodeWithPlatform(const std::string& path, DecodedAudio& out, std::string* error);  // platform/mac
 
 // Windowed-sinc resampler (Kaiser, 64 taps, anti-aliased when downsampling).

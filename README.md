@@ -6,25 +6,29 @@ I love making music, but I kept getting stuck when it came to mixing and masteri
 
 I built Easypants so I could hand off some of that work. It can measure a passage, suggest a fader move and let me hear it against the original. I decide what stays.
 
+New in 0.4.0: give Codex or Claude the path to a track, ask **“Mix and master this track”** and Easypants does the work in the background with the plug-ins you already have. [See how](#mix-from-codex-or-claude).
+
 My favourite part is **[Wisdom](#teach-easypants-your-sound)**. It remembers the mixing tricks you teach it in your own words and spots patterns in the choices you make across songs. You can ask it why it suggested a change, correct it or tell it to forget.
 
-**0.3.0 preview 2 · Apple silicon · macOS 13 or newer**
+**0.4.0 preview · Apple silicon · macOS 13 or newer**
 
-[Download for Mac](https://github.com/TP417/easypants-daw/releases/tag/v0.3.0-preview.2) · [Listen to Night Ferry, 16 seconds](media/night-ferry.m4a) · [Quick start](Quick-Start.txt) · [Send feedback](https://github.com/TP417/easypants-daw/issues/new?template=feedback.yml)
+[Download for Mac](https://github.com/TP417/easypants-daw/releases/tag/v0.4.0-preview.1) · [Listen to Night Ferry, 16 seconds](media/night-ferry.m4a) · [Quick start](Quick-Start.txt) · [Send feedback](https://github.com/TP417/easypants-daw/issues/new?template=feedback.yml)
 
 Want to make it your own? [Clone and build Easypants](BUILDING.md), change something and [send me a pull request](CONTRIBUTING.md). If you just want to make music, grab the DMG. The demo works offline without an AI account or extra plug-ins.
 
 ![The Night Ferry demo in Galaxy, with Bass selected and Studio chat open](media/galaxy.jpg)
 
-[Inside Easypants](#inside-easypants) · [Connect GPT or Claude](#two-ways-to-use-an-assistant) · [Compatibility](COMPATIBILITY.md)
+[Inside Easypants](#inside-easypants) · [Connect GPT or Claude](#mix-from-codex-or-claude) · [Compatibility](COMPATIBILITY.md)
 
 ## Install
 
 > **Early test build.** This download has an ad hoc signature. It has no Developer ID or Apple notarization. macOS may block it. If you trust the source, have verified the checksum and macOS only reports an unidentified developer, see [Apple’s guidance on opening Mac apps](https://support.apple.com/en-us/102445). Stop if the checksum differs or macOS reports damage or malware. Leave your Mac’s security settings enabled.
 
-1. Open the [0.3.0 preview release](https://github.com/TP417/easypants-daw/releases/tag/v0.3.0-preview.2). Under **Assets**, download **Easypants-0.3.0-macOS-arm64-adhoc.dmg** and **SHA256SUMS.txt**. Compare the output of `shasum -a 256 Easypants-0.3.0-macOS-arm64-adhoc.dmg` with the DMG entry in the checksum file.
-2. Open the disk image in Finder. Drag **Easypants** onto **Applications**, then eject the image and open the app from Applications.
-3. The eight-track *Night Ferry* demo opens automatically. Turn down your monitor level, press **Space** and bring it up to taste.
+1. Open the [0.4.0 preview release](https://github.com/TP417/easypants-daw/releases/tag/v0.4.0-preview.1). Under **Assets**, download **Easypants-0.4.0-macOS-arm64-adhoc.dmg** and **SHA256SUMS.txt**. Compare the output of `shasum -a 256 Easypants-0.4.0-macOS-arm64-adhoc.dmg` with the DMG entry in the checksum file.
+2. Open the disk image and double-click **Install Easypants**. Tick the assistants you use: Codex, Claude Code or Claude Desktop. It copies the app to Applications, adds the Easypants skill and its production guides, and asks once for local access. Quit Easypants before updating. The previous version goes to the Trash.
+3. Open **Easypants** once from Applications. macOS may ask you to allow it separately from the installer. The eight-track *Night Ferry* demo opens. Turn down your monitor level, press **Space** and bring it up to taste.
+
+If macOS says only that it cannot verify the developer, and the checksum matches, go to **System Settings → Privacy & Security** and choose **Open Anyway**. No assistant? Drag **Easypants** onto **Applications** instead.
 
 **You can start without extra plug-ins.** Orbit, the built-in instrument, covers keys, bass, plucks, pads and drums. A new project starts with Orbit on Keys and Drums, plus an empty audio track.
 
@@ -34,9 +38,23 @@ If Easypants finds no compatible third-party effects, AI mixing suggestions defa
 
 Already have favourite plug-ins? Easypants can use compatible AU, VST3 and CLAP effects installed on your Mac. The assistant will invite you to name a favourite when there’s a choice. Use the exact name from **Plugins** in your request. In Classic (⌘1), open **View → Plugin Manager** to refresh the list or scan a trusted VST3 or CLAP bundle.
 
-Studio chat suggests settings. Double-click an effect in **Plugins** to add it to the selected track. A [connected assistant](#from-another-chat) can also add a specific effect to a native project with your approval. Third-party inserts need the app onscreen for possible licence prompts. You can undo an insert with ⌘Z.
+Studio chat suggests settings. Double-click an effect in **Plugins** to add it to the selected track. A [connected assistant](#mix-from-codex-or-claude) can add effects as part of a mix you asked for. Some third-party effects open a licence window the first time, even when Easypants is running in the background, so stay near your Mac. Easypants never answers those windows for you. You can undo an insert with ⌘Z.
 
 The DMG installs no plug-ins. Dynamic EQ Pro is a separate VST3 download on the same release page. If you want it, get **Easypants-Dynamic-EQ-Pro-0.0.4-macOS-arm64-adhoc.zip** and follow the [EQ installation guide](Install-EQ.txt).
+
+## Mix from Codex or Claude
+
+Start a new local chat after installing and paste a file path:
+
+> Mix and master this track: /path/to/song.wav
+
+You can also give it a folder of aligned stems, an **.easypants** project or a Live 11 Set. No window opens unless you ask to see Studio or Classic.
+
+- **It works on copies.** Your source files stay untouched. One request covers the reversible moves for that song. Removing devices, replacing automation and switching projects still need your OK.
+- **It uses your plug-ins.** AU, VST3 and CLAP effects that load on your Mac, or Apple’s built-in ones.
+- **It can change** levels, pan, sends, groups, sidechain ducking, plug-in settings and level, pan and send automation. **It cannot** move or trim clips, edit notes or automate plug-in settings yet.
+- **It comes with production guides.** Seven guides cover mixing, mastering, arrangement, plug-ins, turning words like “warmer” into moves, troubleshooting and lessons from real mixes.
+- **It measures. It does not hear.** Ask for a before and after at matched level and trust your ears.
 
 ## Try a change in 60 seconds
 
@@ -95,7 +113,7 @@ Each send includes up to three earlier exchanges, tempo, selected controls and c
 
 ![Connect Assistants and the local connection check](media/assistants.jpg)
 
-Use **Window → Connect Assistants** for optional local access. Apps running under your Mac login can then inspect session details, add effects and make other supported edits, recall relevant preferences, render audio and save copies. Your provider may see track names, mix details and preferences. The bridge keeps audio on your Mac. Use **Turn off** to stop access. This setting is independent of Studio chat.
+**Install Easypants** sets this up for you. To change it later, use **Window → Connect Assistants**. Apps running under your Mac login can then inspect session details, add effects and make other supported edits, recall relevant preferences, render audio and save copies. Your provider may see track names, mix details and preferences. The bridge keeps audio on your Mac. Use **Turn off** to stop access. This setting is independent of Studio chat.
 
 | Client | After enabling local access |
 | --- | --- |
@@ -104,7 +122,7 @@ Use **Window → Connect Assistants** for optional local access. Apps running un
 | Claude Desktop | Quit Claude, choose **Set up** and reopen Claude. Try **Use Easypants to mix this track**. |
 | [ChatGPT Desktop](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) | Keep the app in Applications. Choose **Save plug-in ZIP** and import it through **Plugins → Add ZIP file** on the web where available. Mention Easypants in a local desktop thread. |
 
-The helper starts Easypants in the background or attaches to your open song. Ask to compare a change, then show the session in Classic. **Test connection** checks the local app and available settings. Each client decides when to invoke tools. Support varies by client, plan and workspace. The local assistant connection was tested without sending a real provider prompt.
+The helper starts Easypants in the background or attaches to your open song. Ask to compare a change, then show the session in Classic. **Test connection** checks the local app and available settings. Each client decides when to invoke tools. Support varies by client, plan and workspace. The local connection was tested with simulated requests, without sending a real provider prompt.
 
 ## Before you use a real session
 
@@ -112,7 +130,16 @@ The helper starts Easypants in the background or attaches to your open song. Ask
 - A move, paste or duplicate can replace overlapping regions. The orange drag highlight shows the affected span. Turn off **Edit → Replace overlapping regions** in Classic to protect those regions. Time selections always act on the whole destination span.
 - In Classic, **View → Plugin Manager** lists available effects. Choose **Scan** for an individual VST3 or CLAP bundle you trust. **Skip** keeps matching names closed across formats on future loads. **Allow** restores access. Use the searchable controls in Devices when a vendor window is unavailable or when you need shared Undo for Audio Unit or CLAP controls.
 - This is an arrangement and mixing preview. Live input recording, comping and a full warp editor are outside this version. You can edit an existing Live 11 Set and save a new .als copy. Native projects save as .easypants. See [compatibility limits](COMPATIBILITY.md). Use copies. Complex playback and plug-in recall can differ.
-- Song export ends at the last active region. Export a longer loop to include effect tails. Choose a fresh WAV filename each time.
+- MP3 clips inside a Live Set can play about 50 to 65 ms early. Export WAV stems from Live instead. MP3 files you import yourself are not affected.
+- Song export from the app ends at the last active region. Export a longer loop to include effect tails. Choose a fresh WAV filename each time.
+
+## What nobody has tested yet
+
+- A real install by someone else, on another Mac.
+- A whole mix or master judged by ear.
+- A mix started from a real Codex or Claude chat with this build.
+
+The checks so far are automated, on one Apple silicon Mac. If you try any of these, you are first. Please tell me how it went.
 
 ## Tell me how it felt
 
@@ -124,4 +151,4 @@ The original Easypants files in this repository, including the app, Dynamic EQ P
 
 > This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-You can customize Easypants privately. If you distribute a build, tell recipients where to get the corresponding MPL-covered source, including your changes to covered files. The [source for this preview](https://github.com/TP417/easypants-daw/tree/v0.3.0-preview.2) is also available from the release page. See [Mozilla’s FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) for examples.
+You can customize Easypants privately. If you distribute a build, tell recipients where to get the corresponding MPL-covered source, including your changes to covered files. The [source for this preview](https://github.com/TP417/easypants-daw/tree/v0.4.0-preview.1) is also available from the release page. See [Mozilla’s FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) for examples.

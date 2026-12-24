@@ -127,7 +127,7 @@ bool AudioIO::uadDspDevicePresent() {
   return false;
 }
 
-bool AudioIO::open(const std::string& uid, double rate, int bufferFrames, Callback cb, std::string& err) {
+bool AudioIO::open(const std::string& uid, double rate, int bufferFrames, Callback cb, std::string& err,double clientRate) {
   close();
   AudioDeviceID dev = findDevice(uid);
   if (!dev) { err = "audio device not found"; return false; }
@@ -165,7 +165,7 @@ bool AudioIO::open(const std::string& uid, double rate, int bufferFrames, Callba
   }
   int ch = std::min(2, info.outputs);
   AudioStreamBasicDescription fmt{};
-  fmt.mSampleRate = info.rate;
+  fmt.mSampleRate = clientRate>0?clientRate:info.rate;
   fmt.mFormatID = kAudioFormatLinearPCM;
   fmt.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved;
   fmt.mChannelsPerFrame = UInt32(ch);
@@ -189,10 +189,10 @@ bool AudioIO::open(const std::string& uid, double rate, int bufferFrames, Callba
   UInt32 lat = 0, safety = 0;
   getProp(dev, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput, lat);
   getProp(dev, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeOutput, safety);
-  outLatency_ = int(lat + safety) + info.bufferFrames;
+  outLatency_ = int(std::round((lat+safety+info.bufferFrames)*fmt.mSampleRate/info.rate));
   unit_ = u;
   running_ = true;
-  rate_ = info.rate;
+  rate_ = fmt.mSampleRate;
   frames_ = info.bufferFrames;
   name_ = info.name;
   uid_ = info.uid;

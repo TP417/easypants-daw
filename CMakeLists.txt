@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(Easypants VERSION 0.3.0 LANGUAGES C CXX OBJC OBJCXX)
+project(Easypants VERSION 0.4.0 LANGUAGES C CXX OBJC OBJCXX)
 
 # Easypants for Apple silicon. Build instructions are in BUILDING.md.
 set(CMAKE_CXX_STANDARD 20)
@@ -102,11 +102,13 @@ file(GLOB TGP_UI CONFIGURE_DEPENDS src/ui/*.cpp src/ui/*.mm src/app/*.mm src/app
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(CLIENTS ${CMAKE_SOURCE_DIR}/tools/clients)
 set(SKILL ${CLIENTS}/skills/easypants/SKILL.md)
+file(GLOB KNOWLEDGE CONFIGURE_DEPENDS ${CLIENTS}/skills/easypants/references/*.md)
 set(ASSISTANT_ZIP "${CMAKE_CURRENT_BINARY_DIR}/Easypants-ChatGPT.zip")
 add_custom_command(OUTPUT ${ASSISTANT_ZIP}
   COMMAND ${Python3_EXECUTABLE} ${CLIENTS}/package.py ${ASSISTANT_ZIP} ${PROJECT_VERSION}
-  DEPENDS ${CLIENTS}/package.py ${CLIENTS}/plugin.json ${CLIENTS}/mcp.json ${SKILL} VERBATIM)
+  DEPENDS ${CLIENTS}/package.py ${CLIENTS}/plugin.json ${CLIENTS}/mcp.json ${SKILL} ${KNOWLEDGE} VERBATIM)
 set_source_files_properties(${ASSISTANT_ZIP} ${SKILL} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+set_source_files_properties(${KNOWLEDGE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/Knowledge)
 set(SHAKER "${CMAKE_CURRENT_BINARY_DIR}/Sand.wav")
 add_custom_command(OUTPUT ${SHAKER}
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/daw/starter_audio.py ${SHAKER}
@@ -137,18 +139,24 @@ add_custom_command(OUTPUT ${PAGE} COMMAND ${Python3_EXECUTABLE} ${STUDIO}/native
 set_source_files_properties(${PAGE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 set_source_files_properties(src/ui/StudioReply.json "tools/release/Quick Start.txt" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 add_executable(EasyPantsScan src/cli/scan.mm)
-add_library(connect-local STATIC src/connect/endpoint.mm src/connect/tools.mm)
+add_library(connect-local STATIC src/connect/endpoint.mm src/connect/tools.mm src/connect/guide.mm)
 target_link_libraries(connect-local PUBLIC tgpcore)
 target_compile_options(connect-local PRIVATE -Wall -fobjc-arc)
 add_executable(EasypantsConnect src/connect/main.mm)
 target_link_libraries(EasypantsConnect PRIVATE connect-local)
 target_compile_options(EasypantsConnect PRIVATE -Wall -fobjc-arc)
+add_executable(EasypantsInstaller MACOSX_BUNDLE EXCLUDE_FROM_ALL src/connect/install.mm src/connect/setup.mm)
+target_compile_options(EasypantsInstaller PRIVATE -Wall -fobjc-arc)
+target_link_libraries(EasypantsInstaller PRIVATE connect-local)
+set_target_properties(EasypantsInstaller PROPERTIES OUTPUT_NAME "Install Easypants"
+  MACOSX_BUNDLE_GUI_IDENTIFIER "com.tgp.easypants.install" MACOSX_BUNDLE_BUNDLE_NAME "Install Easypants"
+  MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}" MACOSX_BUNDLE_BUNDLE_VERSION "1")
 add_executable(assistant-setup-test EXCLUDE_FROM_ALL tests/assistant_setup.mm src/connect/setup.mm)
 target_compile_options(assistant-setup-test PRIVATE -Wall -fobjc-arc)
 target_link_libraries(assistant-setup-test PRIVATE connect-local)
 target_link_libraries(EasyPantsScan PRIVATE tgpcore)
 target_compile_options(EasyPantsScan PRIVATE -fobjc-arc)
-add_executable(Easypants MACOSX_BUNDLE ${TGP_UI} src/connect/setup.mm ${ASSISTANT_ZIP} ${SKILL} ${PAGE} ${SHAKER} ${ICON} "${NOTICES}" src/ui/StudioReply.json "tools/release/Quick Start.txt")
+add_executable(Easypants MACOSX_BUNDLE ${TGP_UI} src/connect/setup.mm ${ASSISTANT_ZIP} ${SKILL} ${KNOWLEDGE} ${PAGE} ${SHAKER} ${ICON} "${NOTICES}" src/ui/StudioReply.json "tools/release/Quick Start.txt")
 add_dependencies(Easypants EasyPantsScan EasypantsConnect)
 set_property(TARGET Easypants APPEND PROPERTY LINK_DEPENDS "$<TARGET_FILE:EasyPantsScan>" "$<TARGET_FILE:EasypantsConnect>")
 add_custom_command(TARGET Easypants POST_BUILD

@@ -158,13 +158,34 @@ Plan plan(const Setup& s,NSString* client,bool install) {
   require(![rules containsString:@"<!-- Easypants music routing -->"] || managed,
     "The routing instructions were edited. They were left intact.");
   auto stripped=managed?[rules stringByReplacingOccurrencesOfString:prior withString:@""]:rules;
+  // Guides sit beside the skill. Replace or remove only files recorded in the
+  // receipt, including guides that a newer version no longer ships.
+  NSDictionary* owned=[previous[@"guides"] isKindOfClass:NSDictionary.class]?previous[@"guides"]:@{};
+  auto guides=[NSMutableDictionary dictionary];
+  std::error_code ec;
+  for(auto& file:fs::directory_iterator(s.resources/"Knowledge",ec))
+    if(file.path().extension()==".md") guides[text(file.path().filename())]=read(file.path())?:@"";
+  require(!ec && guides.count,"Production guides are missing. Reinstall the app.");
+  bool same_guides=[owned isEqual:guides];
+  std::vector<Change> notes;
+  auto names=[NSMutableSet setWithArray:guides.allKeys];
+  [names addObjectsFromArray:owned.allKeys];
+  for(NSString* name in [names.allObjects sortedArrayUsingSelector:@selector(compare:)]) {
+    require([name.lastPathComponent isEqual:name] && [name hasSuffix:@".md"],"Invalid setup record.");
+    auto path=skill.parent_path()/"references"/name.UTF8String;
+    NSString* have=read(path);
+    require(!have || [have isEqual:owned[name]],"A different or edited Easypants guide already exists. It was preserved.");
+    same_guides=same_guides && [have isEqual:guides[name]];
+    notes.push_back({path,have,install?guides[name]:nil});
+  }
   result.installed=old || managed;
-  result.current=managed && [prior isEqual:block] && [old isEqual:content];
+  result.current=managed && [prior isEqual:block] && [old isEqual:content] && same_guides;
   if(result.current==install && (install || !result.installed)) return result;
-  auto state=@{@"skill":content,@"block":block,@"hadFile":previous[@"hadFile"]?:@(rules!=nil)};
+  auto state=@{@"skill":content,@"block":block,@"guides":guides,@"hadFile":previous[@"hadFile"]?:@(rules!=nil)};
   auto updated=install?[(stripped?:@"") stringByAppendingString:block]:
     (stripped.length || [state[@"hadFile"] boolValue]?stripped:nil);
   result.changes={{skill,old,install?content:nil},{guidance,rules,updated,true},{record,receipt,install?json(state):nil}};
+  result.changes.insert(result.changes.begin(),notes.begin(),notes.end());
   return result;
 }
 }
@@ -182,5 +203,31 @@ NSDictionary* Setup::change(NSString* client,bool install) const {
     transaction(*this,p.changes);
     return inspect(client);
   } catch(const std::exception& e) {return @{@"error":@(e.what())};}
+}
+NSString* installApp(const fs::path& source,const fs::path& dest,fs::path& replaced) {
+  replaced.clear();
+  auto info=[](const fs::path& app) {return [NSDictionary dictionaryWithContentsOfFile:text(app/"Contents/Info.plist")];};
+  auto files=NSFileManager.defaultManager;
+  NSDictionary* next=info(source);
+  if(!next) return @"The installer is incomplete. Download it again.";
+  std::error_code ec;
+  bool update=fs::exists(fs::symlink_status(dest,ec));
+  if(update) {
+    NSDictionary* old=fs::is_directory(fs::symlink_status(dest,ec))?info(dest):nil;
+    if(![old[@"CFBundleIdentifier"] isEqual:next[@"CFBundleIdentifier"]])
+      return @"A different item named Easypants is in Applications. It was left alone. Move it, then try again.";
+    NSString* from=old[@"CFBundleShortVersionString"]?:@"0";
+    if([from compare:next[@"CFBundleShortVersionString"] options:NSNumericSearch]==NSOrderedDescending ||
+       [files contentsEqualAtPath:text(source) andPath:text(dest)]) return nil;
+  }
+  auto staged=dest.parent_path()/(std::string(".Easypants-")+NSUUID.UUID.UUIDString.UTF8String+".app");
+  bool ok=[files copyItemAtPath:text(source) toPath:text(staged) error:nil] && [files contentsEqualAtPath:text(source) andPath:text(staged)] &&
+    !renamex_np(staged.c_str(),dest.c_str(),update?RENAME_SWAP:RENAME_EXCL);
+  if(!ok) {
+    fs::remove_all(staged,ec);
+    return @"Could not copy Easypants into Applications. Check free space and permission, or drag it there in Finder.";
+  }
+  if(update) replaced=staged;
+  return nil;
 }
 } // namespace tgp::connect

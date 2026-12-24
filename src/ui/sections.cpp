@@ -177,7 +177,7 @@ std::string Session::arrange(Time op,Range r,const std::string& pending) {
   const double a=duplicate || repeat?r.to:r.from;
   const double b=duplicate || insert?a:repeat?r.to+span:r.to;
   const double delta=remove?-span:duplicate || insert?span:0;
-  if(a+std::max(0.,delta)>262144 || s_.set->songEnd+delta>262144) return "Outside the editable range";
+
   Section buffer;
   buffer.length=span;
   Lanes lanes;
@@ -343,8 +343,8 @@ std::string Session::suggest(const std::string& id,const std::string& action,Ran
   Proposal p{id,i};
   if(action=="beat" || action=="bass" || action=="chords") {
     if(!s_.set->nativeProject) return "Add an instrument in a new Easypants project";
-    if(s_.set->tracks.size()>=256) return "This project already has 256 tracks";
-    if(range.length()<1 || range.to>262144) return "Choose at least one beat";
+
+    if(range.length()<1) return "Choose at least one beat";
     auto next=s_.set->tracks;
     auto kit=action=="beat",bass=action=="bass";
     auto track=makeTrack(*s_.set,TrackType::Midi,kit?"Studio beat":bass?"Studio bass":"Studio keys");
@@ -395,7 +395,7 @@ std::string Session::suggest(const std::string& id,const std::string& action,Ran
       if(x.disabled || x.start>=range.to || x.end<=range.from) continue;
       if(!s_.editor.regions.empty() && i==s_.selTrack && !s_.editor.regions.count(handle(x.uid))) continue;
       if(x.loopOn) return "Edit the repeating pattern directly in the piano roll";
-      if(c.notes.size()>4096) return "Choose a shorter MIDI region";
+
       bool changed=false;
       double first=x.loopStart+x.startRelative;
       for(auto& n:c.notes) {

@@ -195,6 +195,7 @@ class AUInstance : public PluginInstance {
     NSDictionary* st = au_.fullState;
     if (!st) return false;
     NSData* d = [NSPropertyListSerialization dataWithPropertyList:st format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];
+    if(!d.length) return false;
     a.assign((const uint8_t*)d.bytes, (const uint8_t*)d.bytes + d.length);
     b.clear();
     return true;
@@ -219,6 +220,9 @@ class AUInstance : public PluginInstance {
     if(i<0 || i>=numParams()) return {};
     AUParameter* p=paramList_[NSUInteger(i)];
     Control c;
+    c.minimum=p.minValue;c.maximum=p.maxValue;
+    if(p.flags & kAudioUnitParameterFlag_IsReadable) c.current=p.value;
+    c.hasRange=std::isfinite(c.minimum) && std::isfinite(c.maximum) && c.maximum>c.minimum;
     c.readOnly=!(p.flags & kAudioUnitParameterFlag_IsWritable) || (p.flags & kAudioUnitParameterFlag_MeterReadOnly);
     c.hidden=(p.flags & kAudioUnitParameterFlag_NonRealTime) && !(p.flags & kAudioUnitParameterFlag_IsReadable);
     switch(p.unit) {
@@ -401,8 +405,8 @@ PluginPtr createAU(const PluginInfo& info, std::string& err) {
   for (int attempt = 0; attempt < 2; ++attempt) {
     __block AUAudioUnit* result = nil;
     __block NSError* error = nil;
-    std::atomic<bool> done{false};
-    std::atomic<bool>* donePtr = &done;
+    // A completion may arrive after the host has timed out.
+    auto donePtr=std::make_shared<std::atomic<bool>>(false);
     AudioComponentInstantiationOptions opts = oop ? kAudioComponentInstantiation_LoadOutOfProcess : 0;
     [AUAudioUnit instantiateWithComponentDescription:d
                                              options:opts
@@ -411,10 +415,13 @@ PluginPtr createAU(const PluginInfo& info, std::string& err) {
                                      error = e;
                                      donePtr->store(true);
                                    }];
-    if (!waitFor(done, 60.0)) { err = "timed out instantiating"; return nullptr; }
+    if (!waitFor(*donePtr, 60.0)) { err = "timed out instantiating"; return nullptr; }
     if (result) return std::make_unique<AUInstance>(result, info, oop);
     err = error ? std::string(error.localizedDescription.UTF8String) + " (" + std::to_string(error.code) + ")" : "instantiation failed";
-    if (oop) break;
+    if (oop) {
+      if(!info.arm64) err="Intel-only AU failed in the macOS isolated host. Check Rosetta, AU validation and licensing. "+err;
+      break;
+    }
     oop = true;   // retry out of process
   }
   return nullptr;

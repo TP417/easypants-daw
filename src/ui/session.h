@@ -28,6 +28,9 @@ class Session {
   bool apply(int track, const Values& fields);
   bool adjustPlugin(int track,Device& device,int index,float value);
   void pumpEditors();
+  // Apply one reversible mutation with the callback suspended.
+  void graphEdit(std::function<void()> exchange);
+  std::string snapshot(const std::string& name,bool restore);
   bool undo();
   bool redo();
   bool canRedo() const { return !busy() && !future_.empty(); }
@@ -127,6 +130,7 @@ class Session {
   Device* editingPlugin_=nullptr;
   std::map<int,float> originalPluginValues_;
   std::deque<Entry> history_, future_;
+  std::map<std::string,uint64_t> snapshots_;
   std::map<uint64_t, std::string> handles_;
 };
 }  // namespace tgp::ui

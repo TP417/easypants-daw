@@ -197,7 +197,7 @@ static std::vector<std::string> bundlesIn(const std::vector<std::string>& dirs, 
          it != fs::recursive_directory_iterator(); it.increment(ec)) {
       if (ec) break;
       if (it->path().extension() == ext) { out.push_back(it->path().string()); it.disable_recursion_pending(); }
-      else if (it.depth() >= 2) it.disable_recursion_pending();
+
     }
   }
   std::sort(out.begin(), out.end());
@@ -313,8 +313,43 @@ static std::vector<PluginInfo> scanBundles(const std::string& ext, const std::st
   return out;
 }
 
+// The app thread owns the registry. Only the helper and its on-disk cache
+// run on the worker. Refresh between batches so verified devices are usable.
+void PluginHost::scanPending() {
+  if(scanning()) return;
+  if(!scanned_) scan();
+  scanError_.clear();
+  queue_.clear();
+  for(auto& item:pending_) if(!item.failed) queue_.push_back(item);
+  pollScan();
+}
+void PluginHost::pollScan(bool allow) {
+  if(!allow) queue_.clear();
+  if(probe_.valid()) {
+    if(probe_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+    try {scanError_=probe_.get();} catch(...) {scanError_="Could not complete plug-in scan.";}
+    scan();
+    if(!scanError_.empty()) queue_.clear();
+  }
+  if(queue_.empty()) return;
+  auto format=queue_.back().format;
+  std::set<std::string> jobs;
+  while(!queue_.empty() && queue_.back().format==format && jobs.size()<4) {
+    jobs.insert(queue_.back().path);
+    queue_.pop_back();
+  }
+  probe_=std::async(std::launch::async,[format,jobs,skipped=skippedNames_] {
+    std::vector<std::string> log;
+    std::vector<Pending> pending;
+    bool vst=format=="VST3";
+    scanBundles(vst?".vst3":".clap",format,vst?"vst3-classes":"clap-classes",log,pending,jobs,skipped,{});
+    for(auto& line:log) if(line.starts_with("Could not save")) return line;
+    return std::string{};
+  });
+}
 std::vector<PluginInfo> PluginHost::scanAU() { return scanAudioUnits(); }
 void PluginHost::scan(const std::function<void(const std::string&)>& progress,const std::set<std::string>& requested) {
+  if(scanning() && !requested.empty()) return;
   if(progress) progress("Reading the plug-in catalogue");
   scanLog.clear();
   pending_.clear();

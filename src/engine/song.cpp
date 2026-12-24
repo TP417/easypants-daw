@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 
 namespace tgp {
 
@@ -44,8 +45,8 @@ Song::Song(std::shared_ptr<LiveSet> s, double sr, int mb, const Factory& factory
   }
   for (int i = 0; i < firstReturn; ++i) {
     int d = 0;
-    for (int p = tracks[size_t(i)]->parent; p >= 0 && d < 64; p = tracks[size_t(p)]->parent) ++d;
-    if(d>=64) {
+    for (int p = tracks[size_t(i)]->parent; p >= 0 && d < firstReturn; p = tracks[size_t(p)]->parent) ++d;
+    if(d>=firstReturn) {
       tracks[size_t(i)]->parent=-1;
       log.push_back("Invalid group routing on "+tracks[size_t(i)]->name+"; sent to Master");
       d=0;
@@ -54,6 +55,16 @@ Song::Song(std::shared_ptr<LiveSet> s, double sr, int mb, const Factory& factory
   }
   // processing order: leaves, then groups deepest first, then returns, then Master
   for (int i = 0; i < firstReturn; ++i) if (tracks[size_t(i)]->type != TrackType::Group) order.push_back(i);
+  // Sidechains are feed-forward. Key tracks run before their consumers.
+  for(int i:order) {
+    auto& t=*tracks[i];
+    if(t.model->duck.source<0) continue;
+    for(int j:order) if(j!=i && tracks[j]->model->id==t.model->duck.source &&
+                         tracks[j]->model->duck.source<0) t.duckKey=j;
+    if(t.duckKey<0) throw std::runtime_error("Invalid or recursive sidechain source");
+    t.keyL.resize(maxBlock);t.keyR.resize(maxBlock);
+  }
+  std::stable_partition(order.begin(),order.end(),[&](int i){return tracks[i]->duckKey<0;});
   std::vector<int> groups;
   for (int i = 0; i < firstReturn; ++i) if (tracks[size_t(i)]->type == TrackType::Group) groups.push_back(i);
   std::stable_sort(groups.begin(), groups.end(), [&](int a, int b) { return tracks[size_t(a)]->depth > tracks[size_t(b)]->depth; });
@@ -70,7 +81,12 @@ Song::Song(std::shared_ptr<LiveSet> s, double sr, int mb, const Factory& factory
     t->toReturn.resize(nRet);
     t->lastSend.assign(nRet, 0.f);
     t->meter.prepare(sr);
-    t->blockEvents.reserve(1024);
+    size_t peak=0;
+    for(size_t a=0,b=0;b<t->midi.size();++b) {
+      while(t->midi[b].sample-t->midi[a].sample>=maxBlock) ++a;
+      peak=std::max(peak,b-a+1);
+    }
+    t->blockEvents.reserve(peak+134);
   }
   for (auto* p : set->allParams()) if (!p->automation.empty() && p != set->master->mixer.tempo.get()) automated_.push_back(p);
   sendL_.assign(size_t(maxBlock), 0.f);
@@ -122,10 +138,8 @@ void Song::buildTrack(RtTrack& t, Track& m, const Factory& factory) {
       const double firstEnd = tt.start + (tt.loopEnd - contentStart);
       if(mc.notes.empty()) continue;
       if(!std::isfinite(firstEnd) || !std::isfinite(len) || firstEnd+len<=firstEnd ||
-         (tt.end-firstEnd)/len*mc.notes.size()>2000000.) {
-        log.push_back("MIDI loop too dense on "+m.name);
-        continue;
-      }
+         (tt.end-firstEnd)/len*mc.notes.size()>double(physicalMemory())/(4*sizeof(RtMidi)))
+        throw std::runtime_error("Insufficient memory or invalid MIDI loop on "+m.name);
       for (auto& n : mc.notes)
         if (n.time >= contentStart - 1e-9 && n.time < tt.loopEnd) emit(tt.start + n.time - contentStart, firstEnd, n);
       for (double base = firstEnd; base < tt.end && base+len>base; base += len)
@@ -189,6 +203,12 @@ void Song::recomputeLatency() {
       inAlign[size_t(idx)] = a;
     }
     t.outLatency = inAlign[size_t(idx)] + t.chainLatency;
+    if(t.duckKey>=0) {
+      int diff=tracks[t.duckKey]->outLatency-t.outLatency;
+      t.signalAlign.setDelay(std::max(0,diff));
+      t.keyAlign.setDelay(std::max(0,-diff));
+      t.outLatency+=t.signalAlign.delay();
+    }
   }
   for (int i = 0; i < masterIndex; ++i) {
     RtTrack& t = *tracks[size_t(i)];
@@ -209,7 +229,7 @@ void Song::resetPlayback() {
     t->audition=-1;t->auditionKey=-1;t->auditionLeft=0;
     for (auto& p : t->chain) p->reset();
     for (auto& b : t->bypass) b.clear();
-    t->toParent.clear();
+    t->toParent.clear();t->keyAlign.clear();t->signalAlign.clear();t->reduction=0;
     for (auto& r : t->toReturn) r.clear();
     t->lastGainL = t->lastGainR = -1;
     std::fill(t->lastSend.begin(), t->lastSend.end(), 0.f);
@@ -389,6 +409,23 @@ void Song::process(TransportInfo& ti, float* outL, float* outR, int n, uint64_t 
     }
     processChain(t, ti, n);
 
+    if(t.duckKey>=0) {
+      const auto& d=t.model->duck;
+      const auto& src=*tracks[t.duckKey];
+      // inL/R on a leaf retains its post-fader block before parent alignment.
+      std::copy_n(src.inL.data(),n,t.keyL.data());
+      std::copy_n(src.inR.data(),n,t.keyR.data());
+      t.keyAlign.process(t.keyL.data(),t.keyR.data(),n);
+      t.signalAlign.process(L,R,n);
+      double attack=std::exp(-1000/(d.attack*sampleRate)),release=std::exp(-1000/(d.release*sampleRate));
+      double threshold=dbToAmp(d.threshold),floor=dbToAmp(-d.depth);
+      for(int j=0;j<n;++j) {
+        double key=std::max(std::abs(t.keyL[j]),std::abs(t.keyR[j]));
+        double desired=key<=threshold?0.:1.-std::max(floor,threshold/key);
+        t.reduction=desired+(t.reduction-desired)*(desired>t.reduction?attack:release);
+        L[j]*=1-t.reduction;R[j]*=1-t.reduction;
+      }
+    }
     // pre-fader copy for pre-fader sends
     std::memcpy(t.tmpL.data(), L, sizeof(float) * size_t(n));
     std::memcpy(t.tmpR.data(), R, sizeof(float) * size_t(n));
@@ -422,6 +459,9 @@ void Song::process(TransportInfo& ti, float* outL, float* outR, int n, uint64_t 
         routed = parent.audible && parent.parent != -2 && paramLive(parent.model->mixer.speaker, 1) > .5f;
       }
       t.meter.push(L, R, n, pos - t.outLatency, meterEpoch, routed);
+    }
+    if(t.type==TrackType::Audio || t.type==TrackType::Midi) {
+      std::copy_n(L,n,t.inL.data());std::copy_n(R,n,t.inR.data());
     }
     if (tap) tap(idx, pos, L, R, n);
 

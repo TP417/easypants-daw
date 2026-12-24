@@ -64,7 +64,7 @@ struct SincTable {
 };
 const SincTable& sincTable() { static SincTable st; return st; }
 
-inline float readAt(const std::vector<float>& x, double pos) {
+inline float readAt(const Samples& x, double pos) {
   if(!std::isfinite(pos) || pos < -4. || pos > double(x.size())+4.) return 0;
   long i0 = long(std::floor(pos));
   double f = pos - double(i0);
@@ -148,8 +148,21 @@ std::shared_ptr<RenderedAudio> renderClip(const AudioClip& c, const TempoMap& tm
   clipSpan(c, tm, rate, s0, s1);
   r->start = s0;
   int64_t n = std::max<int64_t>(0, s1 - s0);
-  if(n>int64_t(kMaxAudioFrames)) { r->error="Region too long at this sample rate"; return r; }
+  if(n>int64_t(maxFrames)) { r->error="Region too long at this sample rate"; return r; }
   std::string err;
+  // Aligned stems need just one allocation and one sequential decode. The
+  // rendered buffers own those samples, including when backed by disk.
+  bool whole=!c.warped && !c.t.loopOn && !c.pitchCoarse && !c.pitchFine && !c.sourceBpm &&
+             !c.t.loopStart && !c.t.startRelative && c.fileRate==rate && c.fileFrames==n &&
+             std::abs(tm.seconds(c.t.start)*rate-s0)<1.e-6;
+  if(whole) {
+    auto data=decodeFile(c.path,&err);
+    if(!data || data->rate!=rate || data->frames()!=size_t(n)) {
+      r->error=err.empty()?"Source rate or duration has changed":err;return r;
+    }
+    r->method="unwarped";
+    r->L=std::move(data->L);r->R=std::move(data->R);
+  } else {
   AudioPtr src = files.get(c.path, rate, &err);
   if (!src) { r->error = err; r->method = "missing"; return r; }
   r->L.assign(size_t(n), 0.f);
@@ -288,6 +301,8 @@ std::shared_ptr<RenderedAudio> renderClip(const AudioClip& c, const TempoMap& tm
     }
   }
 
+  }
+
   // Complementary linear ramps keep a continuous source flat through a split.
   // This is our interpolation, not a fitted model of Live's skew/slope law.
   auto [fin,fout]=fadeSamples(c,tm,rate);
@@ -386,6 +401,9 @@ static std::shared_ptr<RenderedAudio> cacheLoad(const std::string& key) {
   auto r = std::make_shared<RenderedAudio>();
   uint64_t n = 0, np = 0;
   f.read((char*)&r->start, 8); f.read((char*)&n, 8); f.read((char*)&np, 8); f.read((char*)&r->peak, 4);
+  std::error_code ec;
+  if(!f || n>maxFrames || np!=2*((n+255)/256) ||
+     std::filesystem::file_size(path,ec)!=28+n*8+np*4 || ec) return nullptr;
   r->L.resize(n); r->R.resize(n); r->peaks.resize(np);
   f.read((char*)r->L.data(), std::streamsize(n * 4)); f.read((char*)r->R.data(), std::streamsize(n * 4));
   f.read((char*)r->peaks.data(), std::streamsize(np * 4));

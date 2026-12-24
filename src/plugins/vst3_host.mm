@@ -288,7 +288,9 @@ class VST3Instance : public PluginInstance {
   }
 
   int latency() const override { return proc_ ? int(proc_->getLatencySamples()) : 0; }
-  double tailSeconds() const override { return proc_ ? proc_->getTailSamples() / std::max(1.0, sr_) : 0; }
+  double tailSeconds() const override { if(!proc_) return 0;
+    auto tail=proc_->getTailSamples();
+    return tail==kInfiniteTail?INFINITY:tail/std::max(1.0,sr_); }
   // VST3 has no reset call: deactivating and reactivating is the defined way to clear
   // a processor's history (the spec's "reset" on setActive(true)).
   void reset() override {
@@ -301,6 +303,10 @@ class VST3Instance : public PluginInstance {
     paramChanges_.clearQueue();
   }
 
+  std::vector<uint8_t> retainedController;
+  std::string recallWarning() const override {
+    return retainedController.empty()?"":"The processor accepted its state. The editor did not restore its own settings.";
+  }
   bool setState(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, std::string& err) override {
     if (!a.empty()) {
       auto ms = owned(new MemoryStream((void*)a.data(), TSize(a.size())));
@@ -310,9 +316,10 @@ class VST3Instance : public PluginInstance {
         ctrl_->setComponentState(ms2);
       }
     }
+    retainedController.clear();
     if (!b.empty() && ctrl_) {
       auto cs = owned(new MemoryStream((void*)b.data(), TSize(b.size())));
-      ctrl_->setState(cs);
+      if(ctrl_->setState(cs)!=kResultOk) retainedController=b;
     }
     return true;
   }
@@ -321,8 +328,8 @@ class VST3Instance : public PluginInstance {
     auto ms = owned(new MemoryStream());
     if (comp_->getState(ms) != kResultOk) return false;
     a.assign((uint8_t*)ms->getData(), (uint8_t*)ms->getData() + ms->getSize());
-    b.clear();
-    if (ctrl_) {
+    b=retainedController;
+    if (ctrl_ && b.empty()) {
       auto cs = owned(new MemoryStream());
       if (ctrl_->getState(cs) == kResultOk) b.assign((uint8_t*)cs->getData(), (uint8_t*)cs->getData() + cs->getSize());
     }

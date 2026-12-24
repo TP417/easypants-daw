@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Easypants version and Mac
-      placeholder: Easypants 0.3.0, M2, macOS 14.6
+      placeholder: Easypants 0.4.0, M2, macOS 14.6
     validations:
       required: true
   - type: dropdown

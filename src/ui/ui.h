@@ -102,7 +102,7 @@ struct State {
   double initialLoop = -1;
   bool checking = false, previewCheck=false, checkDone = false;
   bool headless=false, assistantCall=false, reveal=false, revealClassic=false, closeSession=false;
-  std::string assistantSource;
+  std::string assistantSource, productionScope;
   std::string checkNext, agentEvent, captureId;
   double captureStart = 0;
 
@@ -210,7 +210,7 @@ void addTrack(State& s, bool midi);
 bool saveCurrent(State& s, bool saveAs=false);
 bool saveNative(State& s,const std::string& path,bool recovery=false);
 void recoveryTick(State& s,double now);
-bool exportCurrent(State& s, const std::string& path, bool loop, bool allowPreview=false);
+bool exportCurrent(State& s, const std::string& path, bool loop, bool allowPreview=false,double start=0,double end=0,double gain=1);
 std::string openForAssistant(State&,const std::vector<std::string>& sources,bool demo);
 std::string saveForAssistant(State&,const std::string& path);
 void importSound(State& s, const std::string& path, std::optional<double> newLaneAt = {});

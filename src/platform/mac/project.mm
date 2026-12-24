@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 #import <CommonCrypto/CommonDigest.h>
 #include "io/project.h"
+#include "io/audio_file.h"
 #include "model/starter.h"
 #include "plugins/plugin.h"
 #include <cmath>
@@ -34,8 +35,8 @@ std::string externalProjectId(const std::string& path) {
 }
 namespace {
 const char* manifest="Project.plist";
-constexpr size_t maxManifest=64U*1024*1024;
-constexpr double maxBeat=262144;
+const size_t maxManifest=physicalMemory()/16;
+constexpr double maxBeat=double(INT64_MAX/4)/768000/3; // 20 BPM at the highest supported rate
 void require(bool ok,const char* why="Invalid Easypants project") {
   if(!ok) throw std::runtime_error(why);
 }
@@ -55,7 +56,7 @@ NSDictionary* object(id x) {
   require([x isKindOfClass:NSDictionary.class]);
   return x;
 }
-NSArray* list(id x,NSUInteger max) {
+NSArray* list(id x,NSUInteger max=INT_MAX) {
   require([x isKindOfClass:NSArray.class] && [x count]<=max);
   return x;
 }
@@ -148,7 +149,7 @@ ClipTiming parseTiming(id value) {
 }
 std::shared_ptr<LiveSet> parse(NSDictionary* root,const fs::path& folder,ProjectFile& file) {
   require(([root[@"format"] isEqual:@"Easypants"] || [root[@"format"] isEqual:@"Easy Pants"]) &&
-          [root[@"version"] isEqual:@1],"This project needs a different version of Easypants");
+          ([root[@"version"] isEqual:@1] || [root[@"version"] isEqual:@2]),"This project needs a different version of Easypants");
   file.revision=text(root[@"revision"]);
   require(!file.revision.empty());
   // Prior manifests only contain a revision UUID. It is stable until the
@@ -162,39 +163,68 @@ std::shared_ptr<LiveSet> parse(NSDictionary* root,const fs::path& folder,Project
   set->loopOn=integer(root[@"loop"]);set->loopStart=number(root[@"from"],0,maxBeat);
   set->loopLength=number(root[@"length"],.25,maxBeat);
   set->songEnd=number(root[@"end"],0,maxBeat);
-  for(id item in list(root[@"markers"],4096)) {
+  for(id item in list(root[@"markers"])) {
     auto m=object(item);
     set->locators.push_back({number(m[@"beat"],0,maxBeat),text(m[@"name"])});
   }
   std::set<int> ids;
-  size_t events=0,clips=0,devices=0;
-  double audioSeconds=0;
-  for(id item in list(root[@"tracks"],257)) {
+  size_t events=0;
+  for(id item in list(root[@"tracks"])) {
     auto m=object(item);
     auto kind=text(m[@"kind"]);
-    require(kind=="audio" || kind=="midi" || kind=="master");
-    auto t=makeTrack(*set,kind=="master"?TrackType::Master:kind=="audio"?TrackType::Audio:TrackType::Midi,text(m[@"name"]));
+    require(kind=="audio" || kind=="midi" || kind=="master" || kind=="group" || kind=="return");
+    auto t=makeTrack(*set,kind=="master"?TrackType::Master:kind=="audio"?TrackType::Audio:
+      kind=="group"?TrackType::Group:kind=="return"?TrackType::Return:TrackType::Midi,text(m[@"name"]));
     t->id=integer(m[@"id"],0,INT_MAX);
     require(ids.insert(t->id).second);
     t->color=integer(m[@"color"],0,69);
     t->mixer.volume->value=number(m[@"level"],0,2);
     t->mixer.pan->value=number(m[@"pan"],-1,1);
     t->mixer.speaker->value=integer(m[@"active"]);t->mixer.solo->value=integer(m[@"solo"]);
-    for(id x in list(m[@"devices"],64)) {
-      require(++devices<=512,"Too many instruments or effects");
+    if(m[@"group"]) {
+      t->groupId=integer(m[@"group"],-1,INT_MAX);
+      if(t->groupId>=0) t->output="AudioOut/Group";
+    }
+    if(m[@"duck"]) {
+      auto d=object(m[@"duck"]);
+      t->duck={int(integer(d[@"source"],-1,INT_MAX)),number(d[@"threshold"],-70,0),number(d[@"depth"],0,60),
+               number(d[@"attack"],.01,1000),number(d[@"release"],1,5000)};
+      require(t->duck.source<0 || kind=="audio" || kind=="midi");
+    }
+    auto readLane=[](const ParamPtr& p,id points) {
+      if(!points) return;
+      double last=-1;
+      for(id raw in list(points)) {
+        auto point=list(raw,2);require(point.count==2);
+        double beat=number(point[0],0,maxBeat);
+        require(beat>last,"Automation points must be ordered");
+        p->automation.push_back({beat,number(point[1],-1,2)});last=beat;
+      }
+    };
+    readLane(t->mixer.volume,m[@"volumeLane"]);readLane(t->mixer.pan,m[@"panLane"]);
+    if(m[@"sends"]) {
+      t->mixer.sends.clear();
+      for(id raw in list(m[@"sends"])) {
+        auto entry=object(raw);
+        auto p=std::make_shared<Param>();p->path="Mixer/Send";p->name="Send "+std::to_string(t->mixer.sends.size()+1);
+        p->value=number(entry[@"level"],0,1);p->min=.0003162;p->max=1;
+        readLane(p,entry[@"lane"]);t->mixer.sends.push_back(p);
+      }
+    }
+    for(id x in list(m[@"devices"])) {
       t->devices.push_back(parseDevice(x,*set));
     }
-    for(id y in list(m[@"regions"],32768)) {
-      require(kind!="master" && ++clips<=32768,"Too many regions");
+    for(id y in list(m[@"regions"])) {
+      require(kind=="audio" || kind=="midi","Only audio and MIDI tracks can contain regions");
       auto clip=object(y);
       ClipTiming c=parseTiming(clip[@"timing"]);
       set->songEnd=std::max(set->songEnd,c.end);
       if(kind=="midi") {
         auto& mc=t->midiClips.emplace_back();
         mc.t=c;
-        auto notes=list(clip[@"notes"],131072);
+        auto notes=list(clip[@"notes"]);
         double repetitions=c.loopOn ? 1+std::ceil((c.end-c.start+std::max(0.,c.startRelative))/(c.loopEnd-c.loopStart)):1;
-        require(repetitions<=65536 && repetitions*notes.count+events<=1000000,"Too many MIDI events");
+        require(repetitions*notes.count+events<=physicalMemory()/(4*sizeof(MidiNote)),"Insufficient memory to expand MIDI events");
         events+=size_t(repetitions)*notes.count;
         std::set<int64_t> keys;
         for(id raw in notes) {
@@ -226,14 +256,26 @@ std::shared_ptr<LiveSet> parse(NSDictionary* root,const fs::path& folder,Project
         }
         if(clip[@"curveIn"]) a.curveIn=number(clip[@"curveIn"],-1,1);
         if(clip[@"curveOut"]) a.curveOut=number(clip[@"curveOut"],-1,1);
-        audioSeconds+=(c.end-c.start)*60/set->tempo;
-        require(audioSeconds<=7200,"Project exceeds the preview's two hours of combined audio regions");
+
       }
     }
     if(kind=="master") {require(!set->master);set->master=t;}
+    else if(kind=="return") {set->returns.push_back(t);set->sendsPre.push_back(m[@"pre"] && integer(m[@"pre"]));}
     else set->tracks.push_back(t);
   }
   require(set->master && !set->tracks.empty());
+  for(auto& t:set->tracks) {
+    require(t->mixer.sends.size()==set->returns.size(),"Return/send mismatch");
+    std::set<int> route{t->id};
+    for(auto p=t;p->groupId>=0;) {
+      p=set->findTrack(p->groupId);
+      require(p && p->type==TrackType::Group && route.insert(p->id).second,"Invalid group route");
+    }
+    if(t->duck.source>=0) {
+      auto key=set->findTrack(t->duck.source);
+      require(key && key!=t && key->duck.source<0 && (key->type==TrackType::Audio || key->type==TrackType::Midi),"Invalid sidechain");
+    }
+  }
   set->syncLiveToSaved();
   return set;
 }
@@ -257,7 +299,7 @@ bool writeProject(const LiveSet& set,const std::string& path,const PluginStateFn
   fs::path staging,partial;
   std::vector<fs::path> newMedia;
   try {
-    require(set.nativeProject && !set.doc && set.master && set.returns.empty(),"Use Save Set As for Live projects");
+    require(set.nativeProject && !set.doc && set.master,"Use Save Set As for Live projects");
     auto destination=fs::absolute(path);
     require(destination.extension()==".easypants","Choose a .easypants name");
     const bool update=destination.string()==file.path && !file.revision.empty();
@@ -299,8 +341,19 @@ bool writeProject(const LiveSet& set,const std::string& path,const PluginStateFn
     };
     NSMutableArray *tracks=[NSMutableArray array],*markers=[NSMutableArray array];
     for(auto& m:set.locators) [markers addObject:@{@"beat":@(m.time),@"name":str(m.name)}];
-    auto add=[&](const Track& t) {
-      require(!t.frozen && t.groupId<0 && (t.type==TrackType::Audio || t.type==TrackType::Midi || t.type==TrackType::Master));
+    bool advanced=false;
+    auto add=[&](const Track& t,bool pre=false) {
+      require(!t.frozen);
+      auto lane=[](const ParamPtr& p) {
+        auto out=[NSMutableArray array];
+        for(auto& point:p->automation) [out addObject:@[@(point.time),@(point.value)]];
+        return out;
+      };
+      auto sends=[NSMutableArray array];
+      for(auto& p:t.mixer.sends) [sends addObject:@{@"level":@(p->value),@"lane":lane(p)}];
+      auto& d=t.duck;
+      advanced|=t.type==TrackType::Group || t.type==TrackType::Return || t.groupId>=0 || d.source>=0 ||
+                !t.mixer.volume->automation.empty() || !t.mixer.pan->automation.empty();
       NSMutableArray *regions=[NSMutableArray array],*devices=[NSMutableArray array];
       for(auto& d:t.devices) [devices addObject:device(*d,state)];
       for(auto& c:t.audioClips) {
@@ -316,14 +369,19 @@ bool writeProject(const LiveSet& set,const std::string& path,const PluginStateFn
                                                 @(n.probability),@(n.enabled),@(n.noteId)]];
         [regions addObject:@{@"timing":timing(c.t),@"notes":notes}];
       }
-      [tracks addObject:@{@"kind":t.type==TrackType::Master?@"master":t.type==TrackType::Midi?@"midi":@"audio",
+      [tracks addObject:@{@"kind":t.type==TrackType::Master?@"master":t.type==TrackType::Midi?@"midi":
+        t.type==TrackType::Group?@"group":t.type==TrackType::Return?@"return":@"audio",
+        @"sends":sends,@"pre":@(pre),@"group":@(t.groupId),
+        @"volumeLane":lane(t.mixer.volume),@"panLane":lane(t.mixer.pan),
+        @"duck":@{@"source":@(d.source),@"depth":@(d.depth),@"threshold":@(d.threshold),@"attack":@(d.attack),@"release":@(d.release)},
         @"id":@(t.id),@"name":str(t.name),@"color":@(t.color),@"level":@(t.mixer.volume->value),
         @"pan":@(t.mixer.pan->value),@"active":@(t.mixer.speaker->value),@"solo":@(t.mixer.solo->value),
         @"devices":devices,@"regions":regions}];
     };
     for(auto& t:set.tracks) add(*t);
+    for(size_t i=0;i<set.returns.size();++i) add(*set.returns[i],i<set.sendsPre.size() && set.sendsPre[i]);
     add(*set.master);
-    NSDictionary* root=@{@"format":@"Easypants",@"version":@1,@"revision":str(next.revision),
+    NSDictionary* root=@{@"format":@"Easypants",@"version":@(advanced?2:1),@"revision":str(next.revision),
       @"projectId":str(next.projectId),@"lineage":str(next.lineage),
       @"bpm":@(set.tempo),@"loop":@(set.loopOn),@"from":@(set.loopStart),@"length":@(set.loopLength),
       @"end":@(set.songEnd),@"tracks":tracks,@"markers":markers};

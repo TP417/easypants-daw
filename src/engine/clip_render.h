@@ -30,7 +30,7 @@ namespace tgp {
 
 struct RenderedAudio {
   int64_t start = 0;          // first sample on the song timeline (song second 0 = sample 0)
-  std::vector<float> L, R;
+  Samples L, R;
   static constexpr int kPeakBlock = 256;
   std::vector<float> peaks;   // (min, max) of (L+R)/2 per kPeakBlock samples
   std::string method, error;

@@ -23,6 +23,10 @@ struct RenderOptions {
   // tail the devices report (capped at kMaxHistorySeconds). Infinity: from the song start.
   // 0: no history at all, not even held notes (the old behaviour; diagnostic comparisons only).
   double historySeconds = -1;
+  double outputGain = 1;
+  // If set, pass each latency-compensated block to the sink instead of
+  // allocating a song-sized output pair. Exceptions restore the transport.
+  std::function<void(const float*,const float*,int)> sink;
   // Scoped offline observer installed only after suspending the audio callback.
   std::function<void(int,int64_t,const float*,const float*,int)> trackTap;
   static constexpr double kDefaultHistorySeconds = 8;

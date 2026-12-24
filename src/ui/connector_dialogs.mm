@@ -29,7 +29,7 @@ NSDictionary* manage(State& s,const connect::Setup& setup,NSString* action,NSStr
   if(s.checking) return @{@"error":@"Client settings are locked during diagnostics."};
   if([action isEqual:@"enable"]) {
     if(!consent(@"Allow local assistants to use Easypants?",
-      @"Apps running as you on this Mac can inspect track names, mix settings and relevant Wisdom. They can propose or make supported edits, import music, render and save new files. A connected AI service may receive the returned information. No audio is sent by this bridge.\n\nEasypants can run without windows when a client uses it. You can turn this off here at any time.",@"Enable local access"))
+      @"Apps running as you on this Mac can inspect track names, plug-in details, mix settings and relevant Wisdom. They can propose or make supported edits, import music, render and save new files. A connected AI service may receive the returned information. No audio is sent by this bridge.\n\nEasypants can run without windows when a client uses it. You can turn this off here at any time.",@"Enable local access"))
       return @{@"cancelled":@YES};
     if(!connect::setEnabled(true) || !startAgents(s)) {
       connect::setEnabled(false);
@@ -64,7 +64,7 @@ NSDictionary* manage(State& s,const connect::Setup& setup,NSString* action,NSStr
     body=@"This changes the Easypants entry in claude_desktop_config.json. Other MCP servers are preserved. Fully quit Claude before continuing, then reopen it.";
   } else {
     auto files=[client isEqual:@"codex"]?@"~/.agents/skills/easypants and ~/.codex/AGENTS.md":@"~/.claude/skills/easypants and ~/.claude/CLAUDE.md";
-    body=[NSString stringWithFormat:@"This changes the personal skill and the default music production instructions in %@. Other instructions are preserved. Start a new chat afterwards.",files];
+    body=[NSString stringWithFormat:@"This installs the Easypants production handbook and changes the personal skill and default music instructions in %@. Other instructions are preserved. Start a new chat afterwards.",files];
   }
   if(!consent([NSString stringWithFormat:@"%@ %@?",install?@"Set up":@"Disconnect",name],
       [body stringByAppendingString:@"\n\nBefore editing existing settings, Easypants saves a private backup beside the file. It can contain client secrets. Keep it private."],

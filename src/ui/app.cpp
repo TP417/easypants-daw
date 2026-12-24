@@ -59,8 +59,10 @@ bool App::initHeadless(bool privateSession) {
   auto& s=d->s;
   s.headless=true;
   if(!connect::enabled() || !startAgents(s)) return false;
+  if(std::getenv("TGP_SCREENSHOT")) s.engine.setOutputMuted(true);
   s.wisdom.setPrivate(privateSession);
   startWisdom(s);
+  if(connect::scanConsent()) PluginHost::get().scanPending();
   return true;
 }
 
@@ -71,8 +73,9 @@ void App::reveal() {
 bool App::pumpHeadless() {
   auto& s=d->s;
   if(s.song() && !s.reveal) processProject(s);
+  if(PluginHost::get().scanning()) PluginHost::get().pollScan(connect::enabled());
   pumpAgents(s);
-  if((s.closeSession || (!s.dirty && !s.session.proposal && agentsIdle(900))) && agentsIdle(0)) quit_=true;
+  if((s.closeSession || (!connect::enabled() && !s.dirty && !s.session.proposal && !s.engine.playing())) && agentsIdle(0)) quit_=true;
   return s.reveal && agentsIdle(0);
 }
 
@@ -87,7 +90,7 @@ void App::init(int argc, char** argv, void* window) {
   if(s.headless) {
     s.headless=s.reveal=false;
     s.openConstellation=!s.revealClassic;
-    openAudio(s);
+    if(!s.engine.io().running()) openAudio(s);
     if(!s.set) startProject(s,false);
     setupWindows(s,window);
     return;
@@ -135,6 +138,7 @@ void App::pump() {
     showConstellation(s);
   }
   pumpConstellation(s);
+  if(PluginHost::get().scanning()) PluginHost::get().pollScan(connect::enabled());
   pumpAgents(s);
   if (s.checkDone) quit_ = true;
 }
@@ -385,7 +389,7 @@ void recoveryTick(State& s,double now) {
     s.recoveryRevision=s.session.revision();
 }
 
-bool exportCurrent(State& s,const std::string& path,bool loop,bool allowPreview) {
+bool exportCurrent(State& s,const std::string& path,bool loop,bool allowPreview,double start,double end,double gain) {
   if(!s.song() || (s.session.busy() && !(allowPreview && s.session.reviewing())) || !s.edits.empty())
     return failed(s,"Cannot export","Finish the current edit or preview first.");
   double a=loop?s.engine.loopStart():0,b=loop?s.engine.loopEnd():0;
@@ -395,10 +399,8 @@ bool exportCurrent(State& s,const std::string& path,bool loop,bool allowPreview)
       for(auto& c:(t->frozen?t->frozenClips:t->audioClips)) if(!c.t.disabled) b=std::max(b,c.t.end);
     }
   }
-  auto tempo=s.song()->tempo;
+  if(end>start) {a=s.song()->tempo->beat(start);b=s.song()->tempo->beat(end);}
   if(b<=a) return failed(s,"Nothing to export","Import audio or add a MIDI region first.");
-  if(tempo->seconds(b)-tempo->seconds(a)>1800 || (tempo->seconds(b)-tempo->seconds(a))*s.engine.sampleRate()>120000000)
-    return failed(s,"Export too long","Choose a shorter loop for this preview.");
   std::error_code ec;
   if(fs::exists(fs::symlink_status(path,ec))) return failed(s,"Choose a new name","This preview protects existing audio files.");
   auto folder=(fs::path(path).parent_path()/".easy-export-XXXXXX").string();
@@ -406,7 +408,10 @@ bool exportCurrent(State& s,const std::string& path,bool loop,bool allowPreview)
   auto temp=fs::path(folder)/"Audio.wav";
   std::string err;
   s.busy="Exporting WAV…";
-  bool ok=s.engine.renderToFile(temp.string(),a,b,err);
+  RenderOptions opts;
+  opts.outputGain=gain;
+  opts.historySeconds=INFINITY;
+  bool ok=s.engine.renderToFile(temp.string(),a,b,err,{},opts);
   s.busy.clear();
   if(ok && renamex_np(temp.c_str(),path.c_str(),RENAME_EXCL)==0) {
     fs::remove(folder,ec);
@@ -461,26 +466,6 @@ static void doOpen(State& s, const std::string& path, bool recover=false) {
   }
 }
 
-// Connected clients cannot answer a licence window. Only preflighted
-// plug-ins load unattended. A session already opened by the artist can
-// include any installed plug-in.
-static void preflightDevices(const std::vector<DevicePtr>& devices) {
-  for(auto& d:devices) {
-    if(d->kind==DeviceKind::Rack) {
-      for(auto& chain:d->chains) preflightDevices(chain->devices);
-    } else if(d->kind!=DeviceKind::Native) {
-      if(d->kind==DeviceKind::AU && d->plugin.auManufacturer==kAudioUnitManufacturer_Apple) {
-        auto& host=PluginHost::get();
-        if(!host.scanned()) host.scan();
-        if(auto* p=host.findExact(d->plugin);p && stockEffect(*p)) continue;
-      }
-      PluginInfo plugin;
-      if(PluginHost::get().findAddon(d->plugin.key(),plugin)) continue;
-      throw std::runtime_error("Check installation or authorisation for "+d->displayName+
-        ". Open this project in Classic, then reconnect to the active session.");
-    }
-  }
-}
 std::string openForAssistant(State& s,const std::vector<std::string>& sources,bool demo) {
   if(s.dirty || s.session.busy() || s.session.proposal || s.engine.playing())
     return "Stop playback, resolve any preview and save the current work before switching projects.";
@@ -497,14 +482,16 @@ std::string openForAssistant(State& s,const std::vector<std::string>& sources,bo
       if(sources.size()!=1) return "Choose one project at a time.";
       path=sources.front();
       set=ext==".easypants"?openProject(path,file):loadSet(path);
-      preflightDevices(set->master->devices);
-      for(auto& track:set->tracks) preflightDevices(track->devices);
-      for(auto& track:set->returns) preflightDevices(track->devices);
+      // Only use the registered AU catalogue, previously trusted bundles and
+      // installed first-party add-ons. A missing plug-in stays in the model.
+      auto& host=PluginHost::get();
+      if(set->nativeProject) host.prepareAddons(*set);
+      if(!host.scanned()) host.scan();
     } else {
       set=makeProject(false,{});
       set->tracks.clear();
       set->songEnd=0;
-      double duration=0;
+
       for(auto& source:sources) {
         auto p=fs::path(source);
         auto format=p.extension().string();
@@ -512,18 +499,14 @@ std::string openForAssistant(State& s,const std::vector<std::string>& sources,bo
         static const std::set<std::string> formats={".wav",".aif",".aiff",".aifc",".flac",".m4a",".mp3",".caf"};
         if(!formats.count(format) || !fs::is_regular_file(fs::symlink_status(p)))
           return "Choose an accessible Easypants project, Live Set, audio file or set of aligned audio stems.";
-        std::string reason;
-        auto audio=decodeFile(source,&reason);
-        if(!audio || !audio->frames() || audio->rate<=0) return "Could not decode "+p.filename().string()+". "+reason;
-        double seconds=double(audio->frames())/audio->rate;
-        duration+=seconds;
-        if(duration>7200) return "Choose at most two hours of combined audio.";
+        auto audio=probeAudio(source);
+        double seconds=double(audio.frames)/audio.rate;
         auto t=makeTrack(*set,TrackType::Audio,p.stem().string());
         auto& clip=t->audioClips.emplace_back();
         clip.t.name=t->name;clip.t.color=t->color;
         clip.t.end=seconds*set->tempo/60;
-        clip.t.loopEnd=seconds;clip.fileRate=audio->rate;clip.fileFrames=audio->frames();
-        clip.path=source;clip.defaultFadeIn=clip.defaultFadeOut=s.automaticFades;
+        clip.t.loopEnd=seconds;clip.fileRate=audio.rate;clip.fileFrames=audio.frames;
+        clip.path=source;clip.defaultFadeIn=clip.defaultFadeOut=false;
         set->songEnd=std::max(set->songEnd,clip.t.end);
         set->tracks.push_back(t);
       }
@@ -587,6 +570,7 @@ static void processProject(State& s) {
     auto& host=PluginHost::get();
     auto picked=std::move(s.requestedBundles);
     s.requestedBundles.clear();
+    if(host.scanning()) {s.notify("A plug-in scan is already in progress");return;}
     host.scan([&](const std::string& label){s.busy=label;},picked);
     if(!picked.empty() && std::any_of(host.pending().begin(),host.pending().end(),[&](auto& entry){return picked.contains(entry.path);}))
       s.notify("This plug-in could not be loaded. Try again in Plugin Manager after checking its licence.");

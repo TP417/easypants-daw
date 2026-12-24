@@ -25,7 +25,7 @@ class AudioIO {
   // Is a UAD DSP interface (Apollo, Arrow) connected? UAD-2 plugins need one to run.
   static bool uadDspDevicePresent();
   // rate <= 0: keep the device's current rate (does not disturb e.g. UA Console settings)
-  bool open(const std::string& uid, double rate, int bufferFrames, Callback cb, std::string& err);
+  bool open(const std::string& uid, double rate, int bufferFrames, Callback cb, std::string& err, double clientRate=0);
   void close();
   bool running() const { return running_; }
   double rate() const { return rate_; }

@@ -166,7 +166,12 @@ struct Mixer {
   ParamPtr tempo, timeSignature;         // master only
 };
 
+struct Duck {
+  int source=-1; // track ID, post-fader
+  double threshold=-24, depth=4, attack=2, release=100;
+};
 struct Track {
+  Duck duck;
   int id = -1;
   TrackType type = TrackType::Audio;
   std::string name;

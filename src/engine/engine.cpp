@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdio>
 #include <limits>
+#include <stdexcept>
+#include <filesystem>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -29,7 +31,7 @@ bool Engine::openDevice(const std::string& uid, double rate, int bufferFrames, s
   // The first callback must not consume the old graph at the new sample rate.
   paused_=true;
   struct Resume {std::atomic<bool>& paused;~Resume(){paused=false;}} resume{paused_};
-  bool ok = io_.open(uid, rate, bufferFrames, [this](float* L, float* R, int n) { audioCallback(L, R, n); }, err);
+  bool ok = io_.open(uid, rate, bufferFrames, [this](float* L, float* R, int n) { audioCallback(L, R, n); }, err, songOwned_ && rate==0 && uid.empty()?rate_:0);
   if (!ok) return false;
   if (std::abs(io_.rate() - rate_) > 0.5 && songOwned_) {
     // A headless project can already have unsaved edits and a loop selection.
@@ -285,6 +287,8 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   if (s->set->nativeProject) for(auto& t:s->tracks) {
+    auto speaker=t->model->mixer.speaker;
+    if(speaker && speaker->automation.empty() && speaker->value<=.5) continue;
     for(auto& p:t->chain) if(p && !p->loaded() && p->model && p->model->on && p->model->on->value>.5) {
       err="Load or bypass “"+p->model->displayName+"” on “"+t->name+"” before exporting";return false;
     }
@@ -296,14 +300,17 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
       }
     }
   }
-  const int64_t start = int64_t(s->tempo->seconds(a) * rate_);
-  const int64_t end = std::max(start, int64_t(s->tempo->seconds(b) * rate_));
+  const auto fromFrame=s->tempo->seconds(a)*rate_, untilFrame=s->tempo->seconds(b)*rate_;
+  if(!(fromFrame>=0 && untilFrame>=fromFrame && untilFrame<INT64_MAX/2)) {
+    err="Range exceeds the engine timeline";return false;
+  }
+  const int64_t start=std::llround(fromFrame),end=std::llround(untilFrame);
   if(end==start) {err="Choose a longer range";return false;}
   const size_t total = size_t(end - start);
   // Allocate before interrupting live playback. An allocation failure must
   // never leave the output permanently paused.
-  L.assign(total,0.f);
-  R.assign(total,0.f);
+  if(!opt.sink) { L.assign(total,0.f); R.assign(total,0.f); }
+  if(!flushPluginEdits()) {err="Could not commit pending plug-in settings";return false;}
   std::vector<float> bl(size_t(s->maxBlock)), br(size_t(s->maxBlock));
   paused_ = true;
   waitForCallback();
@@ -318,6 +325,8 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
     paused_=false;
   };
   std::unique_ptr<Song,decltype(restore)> playback(s,restore);
+  std::vector<std::pair<PluginInstance*,int>> plugins;
+  visitPlugins([&](int,Device&,PluginInstance& p){plugins.emplace_back(&p,p.renderErrors());});
   s->tap=opt.trackTap?opt.trackTap:previous;
   const int64_t lat = s->totalLatency;
   // History: begin early enough that notes held into the range and tails of earlier sound
@@ -334,7 +343,10 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
   pos_ = from;
   playing_ = false;
   s->notesOff = true;
+  auto tap=std::move(s->tap);
+  s->tap={};
   processBlock(*s, bl.data(), br.data(), s->maxBlock, true);
+  s->tap=std::move(tap);
   playing_ = true;
   s->resetPlayback();
   s->resetAutomationToManual();
@@ -345,12 +357,20 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
   while (produced < int64_t(total)) {
     int chunk = s->maxBlock;
     processBlock(*s, bl.data(), br.data(), chunk, true);
-    for (int i = 0; i < chunk; ++i) {
-      int64_t k = produced + i;
-      if (k >= 0 && k < int64_t(total)) { L[size_t(k)] = bl[size_t(i)]; R[size_t(k)] = br[size_t(i)]; }
+    int lo=int(std::clamp<int64_t>(-produced,0,chunk));
+    int hi=int(std::min<int64_t>(chunk,int64_t(total)-produced));
+    if(hi>lo) {
+      if(opt.sink) opt.sink(bl.data()+lo,br.data()+lo,hi-lo);
+      else {
+        std::copy_n(bl.data()+lo,hi-lo,L.data()+(produced+lo));
+        std::copy_n(br.data()+lo,hi-lo,R.data()+(produced+lo));
+      }
     }
     produced += chunk;
     if (progress) progress(float(produced - first) / float(std::max<int64_t>(1, int64_t(total) - first)));
+  }
+  for(auto& [plugin,errors]:plugins) if(plugin->renderErrors()!=errors) {
+    err=plugin->info().name+" failed while rendering"+plugin->renderErrorDetail();return false;
   }
   lastRender_ = {double(start - from) / rate_, from, start, end};
   if(io_.running()) {
@@ -365,44 +385,55 @@ bool Engine::renderToBuffers(double a, double b, std::vector<float>& L, std::vec
 
 bool Engine::renderToFile(const std::string& path, double a, double b, std::string& err,
                           const std::function<void(float)>& progress, const RenderOptions& opt) {
-  std::vector<float> L, R;
   err.clear();
-  try {
-    if (!renderToBuffers(a, b, L, R, err, progress, opt)) return false;
-  } catch(const std::exception& e) {
-    err=std::string("Could not render audio. ")+e.what();return false;
-  }
-  if(L.size() > (std::numeric_limits<uint32_t>::max()-44)/8) {err="WAV exceeds 4 GiB";return false;}
+  if(!songOwned_ || !(b>a && a>=0)) {err="Choose a nonempty range";return false;}
+  auto& tm=*songOwned_->tempo;
+  double stop=tm.seconds(b)*rate_;
+  if(!std::isfinite(stop) || stop>=double(INT64_MAX/8)) {err="WAV exceeds file system range";return false;}
+  const int64_t frames=std::llround(stop)-std::llround(tm.seconds(a)*rate_);
+  if(frames<=0){err="Choose a longer range";return false;}
+  std::error_code ec;
+  auto free=std::filesystem::space(std::filesystem::absolute(path).parent_path(),ec).available;
+  if(!ec && uint64_t(frames)*8+128>free) {err="Insufficient space for the full WAV";return false;}
   drwav_data_format fmt{};
-  fmt.container = drwav_container_riff;
+  fmt.container = frames>(UINT32_MAX-44)/8 ? drwav_container_rf64 : drwav_container_riff;
   fmt.format = DR_WAVE_FORMAT_IEEE_FLOAT;
   fmt.channels = 2;
   fmt.sampleRate = drwav_uint32(rate_);
   fmt.bitsPerSample = 32;
-  drwav w;
-  auto* file=std::fopen(path.c_str(),"wb");
-  if(!file) {err="Cannot create WAV file";return false;}
+  drwav w{};
+  auto* file=std::fopen(path.c_str(),"wbx");
+  if(!file) {err="Choose an unused WAV path in a writable folder";return false;}
   auto write=[](void* dest,const void* data,size_t bytes) {
     return std::fwrite(data,1,bytes,static_cast<FILE*>(dest));
   };
-  bool ok=drwav_init_write_sequential_pcm_frames(&w,&fmt,L.size(),write,file,nullptr);
+  bool ok=drwav_init_write_sequential_pcm_frames(&w,&fmt,frames,write,file,nullptr);
   if(ok) {
-    std::array<float,8192> inter;
-    for(size_t i=0;i<L.size() && ok;i+=inter.size()/2) {
-      size_t n=std::min(inter.size()/2,L.size()-i);
-      for(size_t j=0;j<n;++j) {
-        inter[2*j]=L[i+j];inter[2*j+1]=R[i+j];
-        if(!std::isfinite(L[i+j]) || !std::isfinite(R[i+j])) {
-          err="A device produced an invalid sample. Check the mix before exporting.";
-          ok=false;break;
+    try {
+      RenderOptions stream=opt;
+      std::vector<float> block(size_t(maxBlock_)*2),left,right;
+      int64_t written=0;
+      stream.sink=[&](const float* l,const float* r,int n) {
+        for(int j=0;j<n;++j) {
+          if(!std::isfinite(l[j]) || !std::isfinite(r[j]))
+            throw std::runtime_error("A device produced a non-finite sample");
+          block[2*j]=l[j]*opt.outputGain;block[2*j+1]=r[j]*opt.outputGain;
+          if(!std::isfinite(block[2*j]) || !std::isfinite(block[2*j+1])) throw std::runtime_error("Invalid output gain");
         }
-      }
-      if(ok && drwav_write_pcm_frames(&w,n,inter.data())!=n) ok=false;
-    }
+        if(drwav_write_pcm_frames(&w,n,block.data())!=unsigned(n))
+          throw std::runtime_error("WAV write failed. Check free space");
+        written+=n;
+        if(opt.sink) opt.sink(l,r,n);
+      };
+      ok=renderToBuffers(a,b,left,right,err,progress,stream) && written==frames;
+    } catch(const std::exception& e) {err=e.what();ok=false;}
     if(drwav_uninit(&w)!=DRWAV_SUCCESS) ok=false;
   }
   if(std::fclose(file)!=0) ok=false;
-  if(!ok && err.empty()) err="Could not finish the WAV file. Check free space and try again.";
+  if(!ok) {
+    std::filesystem::remove(path,ec);
+    if(err.empty()) err="Could not finish the WAV file. Check free space and try again.";
+  }
   return ok;
 }
 

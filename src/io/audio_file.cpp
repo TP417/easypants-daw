@@ -18,15 +18,15 @@ namespace tgp {
 // allocate an arbitrarily large interleaved buffer in the GUI process.
 template<class Read>
 static bool readSamples(DecodedAudio& out, unsigned ch, unsigned rate, uint64_t frames, Read read) {
-  if(ch<1 || ch>64 || rate<1000 || rate>768000) throw std::runtime_error("Invalid channel count or sample rate");
-  if(frames>kMaxAudioFrames) throw std::runtime_error("Audio file too long. Import a shorter recording.");
+  if(ch<1 || ch>2 || rate<1000 || rate>768000) throw std::runtime_error("Expected mono or stereo audio with a valid sample rate");
+  if(frames>maxFrames) throw std::runtime_error("Audio exceeds addressable sample storage.");
   out.rate=int(rate);out.channels=int(ch);
   out.L.reserve(size_t(frames));out.R.reserve(size_t(frames));
   std::vector<float> buf(4096*ch);
   for(;;) {
     auto count=read(buf.data(),4096);
     if(!count) break;
-    if(count>4096 || count+out.frames()>kMaxAudioFrames) throw std::runtime_error("Audio file too long");
+    if(count>4096 || count+out.frames()>maxFrames) throw std::runtime_error("Audio file too long");
     for(size_t i=0;i<count;++i) {
       out.L.push_back(buf[i*ch]);
       out.R.push_back(buf[i*ch+(ch>1)]);
@@ -36,7 +36,7 @@ static bool readSamples(DecodedAudio& out, unsigned ch, unsigned rate, uint64_t 
   return out.frames()>0;
 }
 
-AudioPtr decodeFile(const std::string& path, std::string* error) {
+std::shared_ptr<DecodedAudio> decodeFile(const std::string& path, std::string* error) {
   if(error) error->clear();
   try {
     auto out=std::make_shared<DecodedAudio>();
@@ -77,6 +77,24 @@ AudioPtr decodeFile(const std::string& path, std::string* error) {
   }
 }
 
+AudioMetadata probeAudio(const std::string& path) {
+  drwav file{};
+  if(drwav_init_file(&file,path.c_str(),nullptr)) {
+    std::unique_ptr<drwav,decltype(&drwav_uninit)> close(&file,drwav_uninit);
+    if(!file.totalPCMFrameCount || file.totalPCMFrameCount>maxFrames ||
+       file.channels<1 || file.channels>2 || file.sampleRate<1000 || file.sampleRate>768000)
+      throw std::runtime_error("Expected readable mono or stereo audio");
+    auto bytes=std::filesystem::file_size(path);
+    if(file.dataChunkDataPos>bytes || file.dataChunkDataSize>bytes-file.dataChunkDataPos)
+      throw std::runtime_error("Incomplete audio data");
+    return {file.totalPCMFrameCount,int(file.sampleRate),int(file.channels)};
+  }
+  std::string error;
+  auto a=decodeFile(path,&error);
+  if(!a) throw std::runtime_error(error);
+  return {a->frames(),a->rate,a->channels};
+}
+
 // ---- resampler ----------------------------------------------------------------------
 static double besselI0(double x) {
   double s = 1, t = 1;
@@ -111,7 +129,9 @@ std::shared_ptr<DecodedAudio> resample(const DecodedAudio& in, int newRate) {
       table[size_t(p) * (2 * width) + size_t(k + width - 1)] = float(cutoff * s * win);
     }
   }
-  size_t n = size_t(std::floor(in.frames() * ratio));
+  if(!std::isfinite(ratio) || ratio<=0 || in.frames()*ratio>=maxFrames)
+    throw std::runtime_error("Resampled audio exceeds addressable storage");
+  size_t n = size_t(std::llround(in.frames() * ratio));
   out->L.resize(n);
   out->R.resize(n);
   const float* L = in.L.data();
@@ -145,7 +165,7 @@ AudioPtr AudioFileCache::get(const std::string& path, int rate, std::string* err
   }
   AudioPtr raw = decodeFile(path, error);
   if (!raw) return nullptr;
-  if(double(raw->frames())*rate/raw->rate > kMaxAudioFrames) {
+  if(double(raw->frames())*rate/raw->rate > maxFrames) {
     if(error) *error="Audio file too long at the selected output rate";
     return nullptr;
   }
@@ -153,7 +173,7 @@ AudioPtr AudioFileCache::get(const std::string& path, int rate, std::string* err
   std::lock_guard<std::mutex> lk(m_);
   // Long unwarped stems already have a resident playback buffer. Bound the
   // additional decoded copies, and never evict another worker's live reference.
-  constexpr size_t limit = 384ULL << 20;
+  const size_t limit = physicalMemory()/32;
   const auto bytes = [](const AudioPtr& a) { return (a->L.capacity()+a->R.capacity())*sizeof(float); };
   if (bytes(res) > limit) return res;
   if (auto it = files_.find(key); it != files_.end()) return it->second;

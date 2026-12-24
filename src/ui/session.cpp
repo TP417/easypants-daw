@@ -50,10 +50,10 @@ PluginStateFn State::runningStates() {
     // read of an edited device must abort the staged write instead of
     // reporting success with the original, possibly much older, patch.
     const bool edited=touchedPlugins.count(&d);
-    if(d.xml && !edited) return false;
+    if((d.xml || !d.state.empty() || !d.state2.empty()) && !edited) return false;
     if(song()) for(auto& t:song()->tracks) for(auto& proc:t->chain) {
       auto* p=proc?dynamic_cast<PluginProcessor*>(proc->find(&d)):nullptr;
-      if(p && p->plugin().info().key()==d.plugin.key() && p->plugin().getState(a,b) && !a.empty())
+      if(p && p->loaded() && p->plugin().info().key()==d.plugin.key() && p->plugin().getState(a,b) && !a.empty())
         return true;
     }
     if(edited) throw std::runtime_error("Could not read settings from "+d.displayName+". Your edits remain open.");
@@ -114,7 +114,7 @@ void Session::reset() {
   s_.recoveryRevision=0;
   s_.notification.clear();
   s_.agentEvent.clear();
-  s_.assistantSource.clear();
+  s_.assistantSource.clear();s_.productionScope.clear();snapshots_.clear();
   s_.touchedPlugins.clear();
   s_.pluginPanels.clear();
   s_.structure = 0;
@@ -125,6 +125,7 @@ void Session::reset() {
 }
 
 void Session::changed() {
+  snapshots_.clear();
   if (busy()) finish(owner_, false);
   history_.clear();
   future_.clear();
@@ -155,7 +156,6 @@ namespace {
 // Rebuild retains processors still in use. Capture the settings of anything
 // leaving the graph, including when an Undo is itself removing a device.
 std::string preserveRemoved(State& s,int index,const std::vector<DevicePtr>& keep) {
-  if(!s.set->nativeProject) return {};
   auto capture=s.runningStates();
   try {
     for(auto& d:s.track(index)->devices) {
@@ -193,7 +193,7 @@ std::string Session::addTracks(std::vector<TrackPtr> additions) {
   if(!s_.song() || busy() || !s_.edits.empty() || additions.empty()) return "Finish editing before adding a track";
   auto next=s_.set->tracks;
   int first=int(next.size());
-  if(next.size()+additions.size()>256) return "The preview supports up to 256 tracks";
+
   double end=s_.set->songEnd;
   for(auto& track:additions) {
     if(!track) return "Missing track";
@@ -209,14 +209,16 @@ std::string Session::removeTrack(int index) {
   if(!s_.song() || !s_.set->nativeProject || busy() || !s_.edits.empty() ||
      index<0 || index>=s_.song()->firstReturn) return "Choose a track in an Easypants project";
   auto next=s_.set->tracks;
+  for(auto& t:next) if(t->duck.source==next[index]->id || t->groupId==next[index]->id)
+    return "Disconnect sends, sidechains and group members before removing their destination";
   if(next.size()<=1) return "Keep at least one track";
   next.erase(next.begin()+index);
   return replaceTracks(std::move(next),std::min(index,s_.song()->firstReturn-2),s_.set->songEnd);
 }
 std::string Session::chain(int index,std::vector<DevicePtr> devices) {
   auto* t=s_.track(index);
-  if(!t || !s_.set->nativeProject || busy() || !s_.edits.empty()) return "Choose an Easypants track";
-  if(devices.size()>64) return "This track already has 64 devices";
+  if(!t || t->frozen || busy() || !s_.edits.empty()) return "Choose an unfrozen track";
+
   bool instrument=false;
   for(auto& d:devices) if(d->isInstrument) {
     if(instrument || t->type!=TrackType::Midi) return "Choose a single instrument on a MIDI track";
@@ -292,6 +294,30 @@ std::string Session::tempo(double bpm) {
   return {};
 }
 
+void Session::graphEdit(std::function<void()> exchange) {
+  auto swap=[this,exchange=std::move(exchange)] {
+    s_.engine.rebuild({},exchange);
+    s_.selDevice=nullptr;s_.editor.clear();++s_.structure;
+  };
+  swap();record(std::move(swap));
+}
+std::string Session::snapshot(const std::string& name,bool restore) {
+  if(busy() || proposal || !s_.edits.empty()) return "Finish the active edit first";
+  if(!restore) {
+    if(!snapshots_.emplace(name,content_).second) return "Choose a new snapshot name";
+    return {};
+  }
+  if(!snapshots_.contains(name)) return "Unknown session snapshot";
+  auto target=snapshots_.at(name);
+  if(content_==target) return {};
+  auto has=[&](auto& entries) {return std::any_of(entries.begin(),entries.end(),
+    [&](auto& entry){return entry.content==target;});};
+  bool back=has(history_);
+  if(!back && !has(future_)) return "Snapshot is on a discarded redo branch";
+  while(content_!=target) if(!(back?undo():redo())) return "Restore interrupted. Inspect current revision";
+  return {};
+}
+
 void Session::record(std::function<void()> restore) {
   recordChecked([restore=std::move(restore)]{restore();return std::string{};});
 }
@@ -300,7 +326,7 @@ void Session::recordChecked(CheckedEdit restore) {
   proposal.reset();
   future_.clear();
   history_.push_back({content_, std::move(restore),{}});
-  if (history_.size() > 64) history_.pop_front();
+
   content_ = ++revision_;
   s_.dirty = true;
 }
@@ -947,7 +973,7 @@ std::string Session::createMidi(int index, double start, double end) {
 std::string Session::notes(int index, const std::string& id, const std::vector<NoteEdit>& edits) {
   Track* t = s_.track(index);
   if (!t || t->frozen || busy() || !s_.edits.empty()) return "Busy or frozen track";
-  if (edits.empty() || edits.size() > 8192) return "Select 1–8192 notes in one clip";
+  if (edits.empty()) return "Select notes in one clip";
   for (auto& c : t->midiClips) {
     if (handle(c.t.uid) != id || c.t.disabled) continue;
     using Changes = std::map<size_t, MidiNote>;

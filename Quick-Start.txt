@@ -1,5 +1,19 @@
 Easypants   /   Quick start
 
+Mix from Codex or Claude
+
+Open Install Easypants on the disk image. Tick the assistants you use: Codex, Claude Code or Claude Desktop. Review the one-time local access request. It installs or updates the app in Applications, then adds the Easypants skill, its production handbook and a managed music instruction. Claude Desktop gets a local server entry instead. Quit Easypants before updating. The previous version goes to the Trash. Your projects and Wisdom stay in place.
+
+This is an early build without an Apple Developer ID, so macOS may block the installer, then block Easypants the first time it starts. If it says only that the developer cannot be verified and you trust this download, open System Settings → Privacy & Security and choose Open Anyway. After installing, open Easypants once from Applications, allow it the same way and quit it. Then start your chat. Leave your Mac’s security settings on.
+
+Start a new local chat in Codex or Claude, attach a file or paste its absolute path and ask “Mix and master this track.” Ask for a private session in that first message if you want Wisdom paused. Easypants starts without a window and works on copies. Ask for two matched listening examples, or ask to see Studio or Classic at any time. The same project and Undo history stay open.
+
+A mix request covers routine reversible edits, checks and new output files for that project. Project switches, removing devices, replacing automation, licence decisions and sharing still need your approval. Browser-only clients cannot run a local engine. Some hosts require an explicit skill mention or tool permissions.
+
+Use the application directly
+
+Drag Easypants into Applications if you prefer manual setup or a different client. Opening the app yourself starts the graphical experience.
+
 Hear a change in a minute
 
 1   Start with the music. Press Space or click Play. Each planet is one track in Night Ferry. Turn the volume down before you start.
@@ -40,8 +54,6 @@ Plug-ins
 
 Night Ferry and Orbit work without downloads. In Classic, use View → Plugin Manager → Find plug-ins to list Audio Units and known effects. Click Scan on a new VST3 or CLAP bundle only if you trust it. Scans may open licence windows. A failed scan waits for Retry. Skip keeps matching names closed across formats on this Mac when you reopen a project. Allow reverses it. Keep the original project and check for missing instruments before exporting.
 
-AI mixing suggestions default to Apple Audio Units when no compatible third-party effects are available. Name an installed effect exactly as shown in Plugins, or ask for “Apple only”. Studio chat gives advice. A connected assistant can add an effect to a native project with approval. Keep the app onscreen for third-party inserts.
-
 Double-click an available effect in Plugins to insert it on the selected track. Choose Open editor for its own window. Use the searchable controls in Devices if the window is missing or you need shared Undo for Audio Unit and CLAP controls. Some vendor windows change settings without reporting the gesture.
 
 Save and share
@@ -50,11 +62,13 @@ Command-S saves a native .easypants project, including its audio. Move the whole
 
 After an unexpected quit, try File → Recover Draft, choose the latest modified project and save it under a new name. Drafts are periodic. Recent changes can be lost. Keep a separate backup.
 
-Think of Live Set support as an experiment. Work on copies. Playback can differ, particularly with warped audio, automation and third-party instruments. Keep your original Set and media.
+Think of Live Set support as an experiment. Work on copies. Playback can differ, particularly with warped audio, automation and third-party instruments. MP3 clips inside a Live Set can play about 50 to 65 ms early, so export WAV stems from Live instead. MP3 files you import yourself are not affected. Keep your original Set and media.
 
 Studio chat
 
 “Solo selected”, “lower selected 2 dB”, “humanize hats” and “undo” work locally. Mix commands act immediately. Musical suggestions can be previewed. No account is needed.
+
+AI mixing suggestions default to Apple Audio Units when no compatible third-party effects are available. Name an installed effect exactly as shown in Plugins, or ask for “Apple only”. Studio chat gives advice. A connected assistant can add an effect to your project. Some third-party effects open a licence window the first time, so stay near your Mac.
 
 For AI inside Studio, choose Window → Connect AI. Use a compatible signed-in Claude Code or Codex client. Read the permission prompt. Your message, up to three prior exchanges, tempo, selected controls and counts go through that client. It also receives available Apple mixing effects, whether other effects are available and matches for plug-in names in your message. With Wisdom on, this includes the project brief and up to five relevant preferences. No automatic audio, file or track name attachments. Clients can add context and usage charges may apply. Disconnect returns to local commands.
 
@@ -64,6 +78,10 @@ Start a mix from another chat
 2   Choose a client, read the changes and use Set up. Existing settings are backed up. For Claude Desktop, quit Claude before setup and reopen it afterwards. For ChatGPT Desktop use Save plug-in ZIP, then Plugins → Add ZIP file on the web where available. Use a local desktop thread. Test connection checks the local setup, without sending a message to the provider.
 3   Start a fresh chat. Try “I want to mix this track”. The client chooses when to use tools. If needed, use /easypants in Claude Code, $easypants in Codex, or say “Use Easypants to mix this track” on desktop. Choose a project or give a local audio file. Ask to preview the change and show it in Classic. Easypants can start in the background or use the open session.
 4   To stop access, choose Turn off. Remove a managed setup from its client tab, or remove a personal plug-in in ChatGPT. Turning off local access is separate from disconnecting Studio chat.
+
+Change Easypants yourself
+
+You do not need the source to use Easypants. To change the app, clone https://github.com/TP417/easypants-daw and follow BUILDING.md. Codex or Claude Code can do this with you: ask “Get the Easypants source and help me change it.” Your build runs beside the installed app and uses the same data folder, so back up first. Send improvements as a pull request. See CONTRIBUTING.md.
 
 Feedback
 

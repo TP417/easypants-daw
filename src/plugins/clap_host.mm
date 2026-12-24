@@ -267,7 +267,8 @@ class ClapInstance : public PluginInstance {
     if(!params_ || !params_->get_info(p_,uint32_t(i),&pi)) return {"",0,true,true};
     int steps=0;
     if(pi.flags & CLAP_PARAM_IS_STEPPED) steps=int(std::clamp(pi.max_value-pi.min_value,1.,1000000.));
-    return {"",steps,bool(pi.flags & CLAP_PARAM_IS_READONLY),bool(pi.flags & CLAP_PARAM_IS_HIDDEN)};
+    return {"",steps,bool(pi.flags & CLAP_PARAM_IS_READONLY),bool(pi.flags & CLAP_PARAM_IS_HIDDEN),
+            pi.min_value,pi.max_value,pi.max_value>pi.min_value};
   }
   bool paramIsPatchData(int i) const override {
     clap_param_info_t pi{};

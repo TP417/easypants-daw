@@ -168,7 +168,7 @@ void pumpAgents(State& s) {
     char data[4096];
     auto n = recv(l.client,data,sizeof data,0);
     if (n < 0 && errno == EAGAIN) return;
-    if (n <= 0 || l.input.length+n > 16384) { l.end(s); return; }
+    if (n <= 0 || l.input.length+n > connect::maxRequestBytes) { l.end(s); return; }
     [l.input appendBytes:data length:n];
     if (data[n-1]=='\n') l.begin(s,[NSJSONSerialization JSONObjectWithData:l.input options:0 error:nil]);
   }

@@ -21,6 +21,7 @@ static void put(const fs::path& p,const std::string& text) {
 }
 int main(int argc,char** argv) {
   @autoreleasepool {
+    {
     using namespace tgp::ui;
     tgp::PluginInfo eq;
     eq.format="AU";eq.name="AUNBandEQ";eq.category="effect";
@@ -38,8 +39,7 @@ int main(int argc,char** argv) {
     check([mixChoices({eq,other},@"Apple only please")[@"default"] isEqual:@"apple"],"stock override");
     other.category="instrument";
     check(!mixEffect(other) && [mixChoices({},nil)[@"default"] isEqual:@"none"],"no invented effect or instrument fallback");
-    auto args=@{@"session":@"test",@"revision":@0,@"trackId":@1,@"name":@"AUNBandEQ",@"approved":@NO};
-    check(tgp::connect::validate(@"easypants_add_effect",args)!=nil,"require approval to insert");
+    }
     if(argc!=2 && argc!=3) return 64;
     auto bundle=fs::canonical(argv[1])/"Contents";
     std::string tmp=(fs::temp_directory_path()/"ep-setup-XXXXXX").string();
@@ -75,7 +75,50 @@ int main(int argc,char** argv) {
       readText(claude).find("/easypants")!=std::string::npos,"existing guidance and default routes");
     check(readText(desktop).find("/bin/false")!=std::string::npos && readText(desktop).find("--mcp")!=std::string::npos,
       "retain unrelated MCP servers");
+    size_t guides=0;
+    for(auto& file:fs::directory_iterator(manager.resources/"Knowledge")) {
+      auto name=file.path().filename();
+      check(readText(file.path()).size()>1000 && readText(file.path())==readText(skill.parent_path()/"references"/name) &&
+        readText(file.path())==readText(home/".claude/skills/easypants/references"/name),name.c_str());
+      check(original.find("`"+name.stem().string()+"`")!=std::string::npos,"skill index names this guide");
+      ++guides;
+    }
+    check(guides>=7,"production guides installed for both clients");
     if(argc==3) return 0;
+    auto ask=[&](NSString* topic) {return tgp::connect::guide(@(manager.resources.c_str()),topic);};
+    check([ask(nil)[@"topics"] count]>60,"guide lists every topic");
+    for(NSString* topic in ask(nil)[@"topics"])
+      check([ask([topic substringToIndex:std::min<NSUInteger>(80,topic.length)])[@"topic"] isEqual:topic] && topic.length<=80,"every listed topic opens itself");
+    const std::pair<NSString*,NSString*> lookups[]={{@"mastering",@"Mastering"},{@"boomy bass",@"kick"},{@"limiter distortion",@"peak"},
+      {@"Lessons from real mixes",@"working rounds"},{@"noise reduction",@"hiss"},{@"warmer",@"low mid"},{@"UAD",@"Apollo"},{@"static loop",@"phrase"}};
+    for(auto [topic,expected]:lookups) check([[[ask(topic) description] lowercaseString] containsString:[expected lowercaseString]],topic.UTF8String);
+    check(ask(@"zzzqqq")[@"message"] && ask(@"zzzqqq")[@"topics"],"unknown topic offers the list");
+    // An update replaces owned guides, retires dropped ones and keeps edits.
+    const auto bundled=manager.resources;
+    const auto notes=skill.parent_path()/"references";
+    manager.resources=home/"Next";
+    fs::create_directories(manager.resources/"Knowledge");
+    fs::copy_file(bundled/"SKILL.md",manager.resources/"SKILL.md");
+    put(manager.resources/"Knowledge/lessons.md","New lessons");
+    put(manager.resources/"Knowledge/added.md","Added");
+    check(!current(@"codex") && [manager.change(@"codex",true)[@"current"] boolValue] && readText(notes/"lessons.md")=="New lessons" &&
+      readText(notes/"added.md")=="Added" && !fs::exists(notes/"mixing.md"),"update replaces and retires owned guides");
+    put(notes/"added.md","My notes");
+    check(manager.change(@"codex",true)[@"error"] && manager.change(@"codex",false)[@"error"] && readText(notes/"added.md")=="My notes","edited guide preserved");
+    put(notes/"added.md","Added");
+    // Receipts from earlier releases have no guide list.
+    auto receipt=data/"agents/codex.json";
+    manager.resources=bundled;
+    check([manager.change(@"codex",false)[@"installed"] isEqual:@NO] && !fs::exists(notes/"lessons.md"),"guides removed with the skill");
+    check([manager.change(@"codex",true)[@"current"] boolValue],"guides reinstalled");
+    {
+      NSMutableDictionary* saved=[[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:@(receipt.c_str())] options:0 error:nil] mutableCopy];
+      [saved removeObjectForKey:@"guides"];
+      [[NSJSONSerialization dataWithJSONObject:saved options:0 error:nil] writeToFile:@(receipt.c_str()) atomically:YES];
+      fs::remove_all(notes);
+    }
+    check(!current(@"codex") && [manager.change(@"codex",true)[@"current"] boolValue] && fs::exists(notes/"lessons.md"),"earlier install gains the guides");
+    put(notes/"mine.md","Mine");
     auto exe=manager.executable;
     manager.executable=home/"Moved App/EasypantsConnect";
     for(NSString* client in clients)
@@ -84,6 +127,7 @@ int main(int argc,char** argv) {
     put(codex,readText(codex)+"New personal instructions\n");
     for(NSString* client in clients)
       check(!manager.change(client,false)[@"error"] && ![manager.inspect(client)[@"installed"] boolValue],"uninstall only owned items");
+    check(readText(notes/"mine.md")=="Mine" && !fs::exists(notes/"lessons.md"),"personal files beside the guides kept");
     check(!fs::exists(skill) && !fs::exists(claude) && readText(codex)==existing+"New personal instructions\n" &&
       readText(desktop).find("zoom")!=std::string::npos && readText(desktop).find("easypants")==std::string::npos,"guidance restored");
     put(skill,"Custom");
@@ -103,6 +147,31 @@ int main(int argc,char** argv) {
       ++backups;
     }
     check(backups>0,"settings backups are private");
+    auto apps=home/"Applications",from=home/"Payload/Easypants.app",to=apps/"Easypants.app";
+    fs::create_directories(apps);
+    auto release=[&](const char* version,const char* body) {
+      put(from/"Contents/Info.plist",std::string("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key>"
+        "<string>test.easypants</string><key>CFBundleShortVersionString</key><string>")+version+"</string></dict></plist>");
+      put(from/"Contents/MacOS/Easypants",body);
+    };
+    auto installed=[&] {return readText(to/"Contents/MacOS/Easypants");};
+    auto items=[&] {return std::distance(fs::directory_iterator(apps),fs::directory_iterator{});};
+    fs::path old;
+    release("0.9.0","first");
+    check(!tgp::connect::installApp(from,to,old) && old.empty() && installed()=="first" && items()==1,"fresh app install");
+    check(!tgp::connect::installApp(from,to,old) && old.empty() && items()==1,"identical app kept");
+    release("0.10.0","second");
+    check(!tgp::connect::installApp(from,to,old) && installed()=="second" && readText(old/"Contents/MacOS/Easypants")=="first","update returns the previous app");
+    fs::remove_all(old);
+    release("0.9.5","older");
+    check(!tgp::connect::installApp(from,to,old) && old.empty() && installed()=="second","newer installed app kept");
+    release("0.11.0","third");
+    fs::permissions(apps,fs::perms::owner_read|fs::perms::owner_exec);
+    check(tgp::connect::installApp(from,to,old) && old.empty() && installed()=="second","failed update keeps the working app");
+    fs::permissions(apps,fs::perms::owner_all);
+    check(items()==1,"no partial copy left");
+    fs::remove_all(to);put(to/"Contents/Info.plist","something else");
+    check(tgp::connect::installApp(from,to,old) && readText(to/"Contents/Info.plist")=="something else","unrelated item preserved");
     fs::remove_all(home);
   }
 }

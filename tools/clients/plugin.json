@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "easypants",
-  "version": "0.3.0",
-  "description": "Mix music in the local Easypants session on your Mac, compare changes, and remember your sound.",
+  "version": "0.4.0",
+  "description": "Mix and master in the headless Easypants engine on your Mac. Discover local plug-ins, compare WAV examples and open Studio on demand.",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true

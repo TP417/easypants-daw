@@ -113,8 +113,7 @@ ProcessorPtr makeDeviceProcessor(Device& d, double sr, int maxBlock, std::string
     case DeviceKind::VST2:
     case DeviceKind::CLAP: {
       auto& host = PluginHost::get();
-      bool substituted = false;
-      const PluginInfo* info = host.find(d.plugin, &substituted);
+      const PluginInfo* info = host.findExact(d.plugin);
       if (!info) {
         log = "Plug-in unavailable. Check installation or scan it in Plugin Manager, then reopen this project (" + d.plugin.key() + ")";
         break;
@@ -125,23 +124,10 @@ ProcessorPtr makeDeviceProcessor(Device& d, double sr, int maxBlock, std::string
         log = isUadDsp(*info) ? err : info->format + " " + info->name + " failed to load: " + err;
         break;
       }
-      bool sameFormat = (info->format == "AU" && d.plugin.format == DeviceKind::AU) ||
-                        (info->format == "VST3" && d.plugin.format == DeviceKind::VST3) ||
-                        (info->format == "CLAP" && d.plugin.format == DeviceKind::CLAP);
-      if (d.state.empty() && d.state2.empty()) {
-        // a device added in Easypants: plugin defaults
-      } else if (sameFormat) {
-        std::string serr;
-        if (!inst->setState(d.state, d.state2, serr)) log = "saved state not restored: " + serr;
+      if ((!d.state.empty() || !d.state2.empty()) && !inst->setState(d.state,d.state2,err)) {
+        log="Saved state rejected, original retained: "+err;break;
       }
-      if (substituted) {
-        // a preview may stand in another plugin of the same name; delivery never does
-        log = "SUBSTITUTED: the Set's " + d.plugin.key() + " is not installed; playing " + info->key() +
-              (sameFormat ? (log.empty() ? " with the saved state" : " (" + log + ")")
-                          : ", defaults (state not portable between formats)") +
-              " - a diagnostic preview, not verified" + (log.empty() || sameFormat ? "" : "; " + log);
-      }
-      if (inst->outOfProcess()) log += (log.empty() ? "" : "; ") + std::string("running out of process (Rosetta)");
+      if(inst->outOfProcess()) log=info->arm64?"running out of process":"running out of process (Rosetta)";
       p = std::make_unique<PluginProcessor>(std::move(inst), d);
       break;
     }

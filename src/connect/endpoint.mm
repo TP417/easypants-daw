@@ -57,8 +57,23 @@ bool enabled() {
   close(fd);
   return true;
 }
+bool scanConsent() {
+  int fd=localFile("scan-installed",O_RDONLY);
+  if(fd<0) return false;
+  close(fd);return true;
+}
+bool setScanConsent(bool value) {
+  if(!value) {
+    auto dir=directory();
+    return !dir.empty() && (!unlink((fs::path(dir)/"scan-installed").c_str()) || errno==ENOENT);
+  }
+  int fd=localFile("scan-installed",O_RDONLY|O_CREAT);
+  if(fd<0) return false;
+  close(fd);return true;
+}
 bool setEnabled(bool value) {
   if(!value) {
+    setScanConsent(false);
     auto dir=directory();
     return !dir.empty() && (!unlink((fs::path(dir)/"enabled").c_str()) || errno==ENOENT);
   }
@@ -143,7 +158,7 @@ int attach(pid_t pid, int timeout) {
 }
 NSDictionary* exchange(NSDictionary* request,bool launch,int timeout) {
   NSMutableData* data=[[NSJSONSerialization dataWithJSONObject:request options:0 error:nil] mutableCopy];
-  if(!data || data.length>=16384) return @{@"error":@"This request is too large."};
+  if(!data || data.length>=maxRequestBytes) return @{@"error":@"This request is too large."};
   [data appendBytes:"\n" length:1];
   pid_t pid=owner(),child=-1;
   if(!pid && launch) {
@@ -170,7 +185,7 @@ NSDictionary* exchange(NSDictionary* request,bool launch,int timeout) {
   }
   auto input=[NSMutableData data];
   char block[16384];
-  while(offset==data.length && input.length<4*1024*1024) {
+  while(offset==data.length && input.length<64*1024*1024) {
     auto n=recv(fd,block,sizeof block,0);
     if(n<=0) break;
     [input appendBytes:block length:n];
